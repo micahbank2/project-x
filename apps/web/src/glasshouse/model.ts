@@ -6,9 +6,23 @@ import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-st
 import { useRouter } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 
-/** A thread that waits on an approval or an answer from the user. */
+/** Run statuses after which no agent is left to receive an answer or an approval. */
+const ENDED_RUN_STATUSES: ReadonlySet<string> = new Set([
+  "cancelled",
+  "interrupted",
+  "failed",
+  "completed",
+  "rolled_back",
+]);
+
+/** A thread that waits on an approval or an answer from the user.
+ *  The thread shell does not say which run asked, so the latest run stands in for it:
+ *  a request left open after that run ended (for example, the server shut down) is not waiting. */
 export function needsYou(thread: EnvironmentThreadShell): boolean {
-  return thread.archivedAt === null && (thread.hasPendingApprovals || thread.hasPendingUserInput);
+  if (thread.archivedAt !== null) return false;
+  if (!thread.hasPendingApprovals && !thread.hasPendingUserInput) return false;
+  const runStatus = thread.latestRun?.status;
+  return runStatus === undefined || !ENDED_RUN_STATUSES.has(runStatus);
 }
 
 /** A thread whose agent is working right now. */
