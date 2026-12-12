@@ -26,6 +26,7 @@ import {
   useHiddenRequests,
 } from "./model";
 import { cardDomId, NeedsYouCard, ProjectIcon } from "./NeedsYouCard";
+import { useDisplayName } from "./profile";
 import { countPhrase, formatAgo, greetingFor } from "./time";
 import "./glasshouse.css";
 
@@ -67,6 +68,7 @@ interface MovingSpace {
 
 export function GlasshouseHome() {
   useMinuteTick();
+  const displayName = useDisplayName();
   const openThread = useOpenThread();
   const { openSpaces } = useGlasshouseNavigation();
   const threads = useVisibleThreadShells();
@@ -138,7 +140,7 @@ export function GlasshouseHome() {
             <div>
               <h1 className="gh-greeting">
                 {greetingFor()}
-                <span className="gh-greeting-sub">Micah</span>
+                {displayName ? <span className="gh-greeting-sub">{displayName}</span> : null}
               </h1>
               <p className="gh-lede">
                 I checked your threads.

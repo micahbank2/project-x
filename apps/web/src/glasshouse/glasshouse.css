@@ -1,5 +1,5 @@
 /* Glasshouse. Every rule is scoped under .gh-root or .gh-sidebar so stock T3 screens are untouched.
-   Dark colors and sizes are measured from Micah's reference screenshot (2000 x 1208, about 1.15x). */
+   Dark colors and sizes are measured from the reference screenshot (2000 x 1208, about 1.15x). */
 
 /* Typefaces, both SIL Open Font License (see fonts/*-OFL.txt). Bundled into the build. */
 @font-face {
