@@ -260,6 +260,7 @@ import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
+import { SidebarHomeLink } from "../glasshouse";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -3445,6 +3446,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
+      <SidebarHomeLink />
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"

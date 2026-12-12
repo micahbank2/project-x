@@ -1,0 +1,457 @@
+/* Glasshouse Home. Every rule is scoped under .gh-root so stock T3 screens are untouched.
+   Colors and sizes are measured from the Glasshouse v5 Home screenshots (light and dark). */
+
+.gh-root {
+  --gh-canvas: #fdfbf9;
+  --gh-surface: #ffffff;
+  --gh-head: #f1f0ec;
+  --gh-inset: #fdfbf9;
+  --gh-code: #f1f0ec;
+  --gh-border: #e7e5e1;
+  --gh-border-inner: #e4e5e2;
+  --gh-btn-bg: #ffffff;
+  --gh-btn-border: #e1e1dd;
+  --gh-btn-hover: #f6f5f2;
+  --gh-tile-bg: #fefefc;
+  --gh-text: #1b1a16;
+  --gh-text-muted: #686662;
+  --gh-text-faint: #a3a19c;
+  --gh-primary-bg: #1b1a16;
+  --gh-primary-fg: #ffffff;
+  --gh-dot: #d9731f;
+  --gh-running: #3f9a5a;
+
+  background: var(--gh-canvas);
+  color: var(--gh-text);
+}
+
+.dark .gh-root {
+  --gh-canvas: #141316;
+  --gh-surface: #1f1f21;
+  --gh-head: #252527;
+  --gh-inset: #141316;
+  --gh-code: #252527;
+  --gh-border: #302f32;
+  --gh-border-inner: #29282b;
+  --gh-btn-bg: #252429;
+  --gh-btn-border: #3d3c3f;
+  --gh-btn-hover: #2e2d32;
+  --gh-tile-bg: #252527;
+  --gh-text: #efeef1;
+  --gh-text-muted: #a2a2a6;
+  --gh-text-faint: #6d6c70;
+  --gh-primary-bg: #f6f5f8;
+  --gh-primary-fg: #141316;
+  --gh-dot: #f0a23c;
+  --gh-running: #5cc27a;
+}
+
+.gh-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.gh-page {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 600px);
+  justify-content: space-between;
+  column-gap: 64px;
+  row-gap: 40px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 64px 48px 96px;
+}
+
+@media (max-width: 1100px) {
+  .gh-page {
+    grid-template-columns: minmax(0, 640px);
+    justify-content: center;
+    padding: 48px 28px 80px;
+  }
+}
+
+/* Left column */
+
+.gh-greeting {
+  font-size: 54px;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  font-weight: 400;
+  margin: 4px 0 0;
+}
+
+.gh-greeting-sub {
+  display: block;
+  color: var(--gh-text-muted);
+}
+
+.gh-lede {
+  margin-top: 30px;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--gh-text-muted);
+}
+
+.gh-section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--gh-text-muted);
+  margin: 0 0 8px;
+}
+
+.gh-count {
+  color: var(--gh-dot);
+  margin-left: 6px;
+}
+
+.gh-needs-label {
+  margin-top: 40px;
+}
+
+.gh-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.gh-index-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  height: 46px;
+  padding: 0;
+  text-align: left;
+  font-size: 16px;
+  color: var(--gh-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.gh-index-row:hover .gh-index-title,
+.gh-running-row:hover .gh-index-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--gh-btn-border);
+}
+
+.gh-index-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh-tile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  border: 1px solid var(--gh-border);
+  background: var(--gh-tile-bg);
+  color: var(--gh-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.gh-running {
+  margin-top: 44px;
+}
+
+.gh-running-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gh-running-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  font-size: 16px;
+  color: var(--gh-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.gh-running-meta {
+  margin-left: auto;
+  padding-right: 18px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--gh-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-empty {
+  font-size: 15px;
+  color: var(--gh-text-faint);
+  padding: 4px 0;
+}
+
+/* Right column: cards */
+
+.gh-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.gh-cards-empty {
+  border: 1px dashed var(--gh-btn-border);
+  border-radius: 14px;
+  padding: 36px 28px;
+  color: var(--gh-text-muted);
+  font-size: 15px;
+  text-align: center;
+}
+
+.gh-card {
+  border: 1px solid var(--gh-border);
+  border-radius: 14px;
+  background: var(--gh-surface);
+  overflow: hidden;
+  scroll-margin-top: 24px;
+  transition: box-shadow 160ms ease;
+}
+
+.gh-card[data-focused="true"] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gh-text) 12%, transparent);
+}
+
+.gh-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 18px;
+  background: var(--gh-head);
+}
+
+.gh-card-head .gh-tile {
+  width: 22px;
+  height: 22px;
+  border-color: transparent;
+  background: var(--gh-surface);
+}
+
+.dark .gh-root .gh-card-head .gh-tile {
+  background: transparent;
+}
+
+.gh-card-title {
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh-time {
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  color: var(--gh-text-muted);
+}
+
+.gh-card-body {
+  padding: 15px 18px 17px;
+}
+
+.gh-crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+
+.gh-crumb-kind {
+  color: var(--gh-text-muted);
+}
+
+.gh-crumb svg {
+  width: 11px;
+  height: 11px;
+  color: var(--gh-text-faint);
+}
+
+.gh-request {
+  border: 1px solid var(--gh-border-inner);
+  border-radius: 10px;
+  padding: 13px 14px 14px;
+  background: var(--gh-inset);
+}
+
+.gh-request-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gh-text-muted);
+  margin-bottom: 9px;
+}
+
+.gh-request-label svg {
+  width: 12px;
+  height: 12px;
+}
+
+.gh-code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--gh-code);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.gh-request-note {
+  margin-top: 9px;
+  font-size: 13px;
+  color: var(--gh-text-muted);
+}
+
+.gh-question {
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.gh-question + .gh-question {
+  margin-top: 14px;
+}
+
+.gh-question-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.gh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 15px;
+}
+
+/* Buttons: one outline style for every choice; only "Approve" and "Send" are filled. */
+
+.gh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--gh-btn-border);
+  background: var(--gh-btn-bg);
+  color: var(--gh-text);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.gh-btn:hover:not(:disabled) {
+  background: var(--gh-btn-hover);
+}
+
+.gh-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gh-btn svg {
+  width: 13px;
+  height: 13px;
+  color: var(--gh-text-muted);
+}
+
+.gh-btn[data-variant="primary"] {
+  background: var(--gh-primary-bg);
+  border-color: var(--gh-primary-bg);
+  color: var(--gh-primary-fg);
+}
+
+.gh-btn[data-variant="primary"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gh-primary-bg) 86%, var(--gh-canvas));
+}
+
+.gh-btn[data-selected="true"] {
+  border-color: var(--gh-text-muted);
+}
+
+.gh-other {
+  display: flex;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.gh-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--gh-btn-border);
+  background: var(--gh-btn-bg);
+  color: var(--gh-text);
+  font-size: 14px;
+  outline: none;
+}
+
+.gh-input:focus {
+  border-color: var(--gh-text-muted);
+}
+
+.gh-error {
+  margin-top: 10px;
+  font-size: 13px;
+  color: #c2410c;
+}
+
+.gh-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--gh-text-muted);
+}
+
+.gh-sent svg {
+  width: 14px;
+  height: 14px;
+  color: var(--gh-running);
+}
