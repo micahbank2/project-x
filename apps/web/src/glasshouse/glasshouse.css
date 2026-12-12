@@ -781,6 +781,21 @@
   font-weight: 500;
 }
 
+/* No blue focus outline on sidebar rows; keyboard focus gets a quiet gray ring instead. */
+.gh-side-row:focus,
+.gh-side-section:focus,
+.gh-side-new:focus,
+.gh-side-icon:focus {
+  outline: none;
+}
+
+.gh-side-row:focus-visible,
+.gh-side-section:focus-visible,
+.gh-side-new:focus-visible,
+.gh-side-icon:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--gh-text-faint);
+}
+
 .gh-side-glyph {
   flex: none;
   width: 17px;

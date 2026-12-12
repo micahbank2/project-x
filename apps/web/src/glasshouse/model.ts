@@ -18,6 +18,21 @@ export function isMoving(thread: EnvironmentThreadShell): boolean {
   return status === "working" || status === "preparing";
 }
 
+/** Hides tag markup in titles that start with "<", such as "<command-name>/compact</command-name>".
+ *  Display only: the stored title is unchanged. */
+export function displayTitle(title: string): string {
+  if (!title.trimStart().startsWith("<")) return title;
+  const cleaned = title
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned.length > 0 ? cleaned : "Untitled thread";
+}
+
+export function isSettled(thread: Pick<EnvironmentThreadShell, "settledOverride">): boolean {
+  return thread.settledOverride === "settled";
+}
+
 export function threadKey(thread: Pick<EnvironmentThreadShell, "environmentId" | "id">): string {
   return `${thread.environmentId}:${thread.id}`;
 }

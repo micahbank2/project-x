@@ -32,6 +32,7 @@ import { ProjectFavicon } from "../components/ProjectFavicon";
 import { useEnvironmentScope } from "../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { displayTitle } from "./model";
 import { formatAgo } from "./time";
 
 export interface NeedsYouCardProps {
@@ -66,11 +67,11 @@ export function NeedsYouCard({ thread, project, focused, onOpenChat, onHide }: N
       id={cardDomId(thread)}
       className="gh-card"
       data-focused={focused ? "true" : "false"}
-      aria-label={thread.title}
+      aria-label={displayTitle(thread.title)}
     >
       <header className="gh-card-head">
-        <ProjectIcon project={project} fallbackTitle={thread.title} />
-        <span className="gh-card-title">{thread.title}</span>
+        <ProjectIcon project={project} fallbackTitle={displayTitle(thread.title)} />
+        <span className="gh-card-title">{displayTitle(thread.title)}</span>
         <span className="gh-time">{formatAgo(since)}</span>
         <button
           type="button"

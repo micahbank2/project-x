@@ -8,6 +8,7 @@ import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { useMinuteTick, useOpenThread } from "./GlasshouseHome";
 import {
+  displayTitle,
   needsYou,
   projectKey,
   projectKeyOfThread,
@@ -107,7 +108,7 @@ export function GlasshouseSpaces() {
                                   />
                                 ) : null}
                               </span>
-                              <span className="gh-index-title">{thread.title}</span>
+                              <span className="gh-index-title">{displayTitle(thread.title)}</span>
                               <span className="gh-moving-meta">{formatAgo(thread.updatedAt)}</span>
                             </button>
                           </li>

@@ -13,6 +13,7 @@ import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 import {
+  displayTitle,
   hideRequest,
   isHidden,
   isMoving,
@@ -98,7 +99,7 @@ export function GlasshouseHome() {
     movingBySpace.set(key, {
       project,
       key,
-      title: project?.title ?? thread.title,
+      title: project?.title ?? displayTitle(thread.title),
       threads: [...(current?.threads ?? []), thread],
       latest: Math.max(current?.latest ?? 0, started),
     });
@@ -119,7 +120,7 @@ export function GlasshouseHome() {
   if (moving.length > 0)
     noteParts.push(`${joinNames(moving.slice(0, 2).map((m) => m.title))} live`);
   if (waiting.length > 0) {
-    const named = waiting.slice(0, 2).map((thread) => thread.title);
+    const named = waiting.slice(0, 2).map((thread) => displayTitle(thread.title));
     const more = waiting.length - named.length;
     noteParts.push(
       `${joinNames(more > 0 ? [...named, `${more} more`] : named)} ${waiting.length === 1 ? "needs" : "need"} you`,
@@ -156,7 +157,9 @@ export function GlasshouseHome() {
                           type="button"
                           className="gh-index-row"
                           data-done={isDone ? "true" : "false"}
-                          aria-label={isDone ? `Show ${thread.title} again` : undefined}
+                          aria-label={
+                            isDone ? `Show ${displayTitle(thread.title)} again` : undefined
+                          }
                           onClick={() => (isDone ? unhideRequest(thread) : focusCard(thread))}
                         >
                           <span className="gh-index-tile">
@@ -165,11 +168,11 @@ export function GlasshouseHome() {
                             ) : (
                               <ProjectIcon
                                 project={projectOf(thread)}
-                                fallbackTitle={thread.title}
+                                fallbackTitle={displayTitle(thread.title)}
                               />
                             )}
                           </span>
-                          <span className="gh-index-title">{thread.title}</span>
+                          <span className="gh-index-title">{displayTitle(thread.title)}</span>
                         </button>
                       </li>
                     );

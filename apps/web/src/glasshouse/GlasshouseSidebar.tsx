@@ -22,6 +22,8 @@ import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { useOpenThread } from "./GlasshouseHome";
 import {
+  displayTitle,
+  isSettled,
   needsYou,
   projectKey,
   projectKeyOfThread,
@@ -31,9 +33,11 @@ import {
   useGlasshouseNavigation,
 } from "./model";
 import { ProjectIcon } from "./NeedsYouCard";
+import { useThreadShortcuts } from "./shortcuts";
 import "./glasshouse.css";
 
-const RECENTS_LIMIT = 25;
+/** Recents shows the newest threads that are not settled. */
+const RECENTS_LIMIT = 8;
 
 /**
  * Glasshouse's sidebar: Home, Spaces, one row per project, then recent threads.
@@ -62,9 +66,19 @@ export function GlasshouseSidebar(_props: { readonly routeReveal?: unknown }) {
     liveThreads,
     "updated_at",
   );
-  const recents = liveThreads
-    .toSorted((a, b) => timeOf(b.updatedAt) - timeOf(a.updatedAt))
-    .slice(0, RECENTS_LIMIT);
+  // The shortcuts walk this whole list; Recents shows its first rows.
+  const unsettled = liveThreads
+    .filter((thread) => !isSettled(thread))
+    .toSorted((a, b) => timeOf(b.updatedAt) - timeOf(a.updatedAt));
+  const recents = unsettled.slice(0, RECENTS_LIMIT);
+  useThreadShortcuts({
+    orderedThreads: unsettled,
+    routeThreadRef,
+    openThread: (thread) => {
+      closeMobile();
+      openThread(thread);
+    },
+  });
   const activeThreadKey = routeThreadRef
     ? `${routeThreadRef.environmentId}:${routeThreadRef.threadId}`
     : null;
@@ -204,7 +218,7 @@ export function GlasshouseSidebar(_props: { readonly routeReveal?: unknown }) {
                             />
                           ) : null}
                         </span>
-                        <span className="gh-side-label">{thread.title}</span>
+                        <span className="gh-side-label">{displayTitle(thread.title)}</span>
                       </button>
                     </li>
                   );
