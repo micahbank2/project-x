@@ -1,7 +1,10 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import { useNavigate } from "@tanstack/react-router";
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { isElectron } from "../env";
@@ -9,26 +12,27 @@ import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { cardDomId, NeedsYouCard, ProjectTile } from "./NeedsYouCard";
+import {
+  hideRequest,
+  isHidden,
+  isMoving,
+  needsYou,
+  projectKey,
+  projectKeyOfThread,
+  timeOf,
+  unhideRequest,
+  useGlasshouseNavigation,
+  useHiddenRequests,
+} from "./model";
+import { cardDomId, NeedsYouCard, ProjectIcon } from "./NeedsYouCard";
 import { countPhrase, formatAgo, greetingFor } from "./time";
 import "./glasshouse.css";
 
-function needsYou(thread: EnvironmentThreadShell): boolean {
-  return thread.archivedAt === null && (thread.hasPendingApprovals || thread.hasPendingUserInput);
-}
-
-function isRunning(thread: EnvironmentThreadShell): boolean {
-  if (thread.archivedAt !== null || needsYou(thread)) return false;
-  const status = resolveThreadListStatus(thread);
-  return status === "working" || status === "preparing";
-}
-
-function requestTime(thread: EnvironmentThreadShell): number {
-  return Date.parse(thread.pendingUserInputAt ?? thread.updatedAt) || 0;
-}
+/** How many rows the left list shows before "Show all". */
+const LIST_LIMIT = 7;
 
 /** Re-renders once a minute so "3m" labels stay honest. */
-function useMinuteTick() {
+export function useMinuteTick() {
   const [, setTick] = useState(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a clock that refreshes relative time labels
   useEffect(() => {
@@ -37,34 +41,69 @@ function useMinuteTick() {
   }, []);
 }
 
-export function GlasshouseHome() {
-  useMinuteTick();
+export function useOpenThread() {
   const navigate = useNavigate();
-  const threads = useVisibleThreadShells();
-  const projects = useProjects();
-  const [focusedKey, setFocusedKey] = useState<string | null>(null);
-
-  const projectTitle = (thread: EnvironmentThreadShell): string | null =>
-    projects.find(
-      (project) =>
-        project.environmentId === thread.environmentId && project.id === thread.projectId,
-    )?.title ?? null;
-
-  const waiting = threads.filter(needsYou).toSorted((a, b) => requestTime(b) - requestTime(a));
-  const running = threads
-    .filter(isRunning)
-    .toSorted(
-      (a, b) =>
-        (Date.parse(b.runtime?.activityStartedAt ?? b.updatedAt) || 0) -
-        (Date.parse(a.runtime?.activityStartedAt ?? a.updatedAt) || 0),
-    );
-
-  const openChat = (thread: EnvironmentThreadShell) => {
+  return (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) => {
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
     });
   };
+}
+
+function joinNames(names: ReadonlyArray<string>): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+interface MovingSpace {
+  readonly project: EnvironmentProject | null;
+  readonly key: string;
+  readonly title: string;
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly latest: number;
+}
+
+export function GlasshouseHome() {
+  useMinuteTick();
+  const openThread = useOpenThread();
+  const { openSpaces } = useGlasshouseNavigation();
+  const threads = useVisibleThreadShells();
+  const projects = useProjects();
+  const hidden = useHiddenRequests();
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  const projectByKey = new Map(projects.map((project) => [projectKey(project), project]));
+  const projectOf = (thread: EnvironmentThreadShell) =>
+    projectByKey.get(projectKeyOfThread(thread)) ?? null;
+
+  const waitingAll = threads
+    .filter(needsYou)
+    .toSorted(
+      (a, b) =>
+        timeOf(b.pendingUserInputAt ?? b.updatedAt) - timeOf(a.pendingUserInputAt ?? a.updatedAt),
+    );
+  const done = waitingAll.filter((thread) => isHidden(hidden, thread));
+  const waiting = waitingAll.filter((thread) => !isHidden(hidden, thread));
+  const listRows = [...done, ...waiting];
+  const visibleRows = showAll ? listRows : listRows.slice(0, LIST_LIMIT);
+
+  const movingBySpace = new Map<string, MovingSpace>();
+  for (const thread of threads.filter(isMoving)) {
+    const key = projectKeyOfThread(thread);
+    const project = projectOf(thread);
+    const started = timeOf(thread.runtime?.activityStartedAt ?? thread.updatedAt);
+    const current = movingBySpace.get(key);
+    movingBySpace.set(key, {
+      project,
+      key,
+      title: project?.title ?? thread.title,
+      threads: [...(current?.threads ?? []), thread],
+      latest: Math.max(current?.latest ?? 0, started),
+    });
+  }
+  const moving = [...movingBySpace.values()].toSorted((a, b) => b.latest - a.latest);
 
   const focusCard = (thread: EnvironmentThreadShell) => {
     const id = cardDomId(thread);
@@ -72,104 +111,137 @@ export function GlasshouseHome() {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const ledeSecond =
+  const readyLine =
     waiting.length === 0
-      ? "Nothing needs you right now."
-      : `${countPhrase(waiting.length)} ${waiting.length === 1 ? "is" : "are"} ready for you.`;
+      ? "Nothing is waiting for your review."
+      : `${countPhrase(waiting.length)} ${waiting.length === 1 ? "is" : "are"} ready for your review.`;
+  const noteParts: string[] = [];
+  if (moving.length > 0)
+    noteParts.push(`${joinNames(moving.slice(0, 2).map((m) => m.title))} live`);
+  if (waiting.length > 0) {
+    const named = waiting.slice(0, 2).map((thread) => thread.title);
+    const more = waiting.length - named.length;
+    noteParts.push(
+      `${joinNames(more > 0 ? [...named, `${more} more`] : named)} ${waiting.length === 1 ? "needs" : "need"} you`,
+    );
+  }
 
   return (
     <SidebarInset role="main" className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
-      {isElectron ? <WorkspacePageHeader electron /> : null}
-      <div className="gh-root gh-scroll">
-        <div className="gh-page">
-          <div>
-            <h1 className="gh-greeting">
-              {greetingFor()}
-              <span className="gh-greeting-sub">here's your queue</span>
-            </h1>
-            <p className="gh-lede">
-              Checked across your threads.
-              <br />
-              {ledeSecond}
-            </p>
+      <div className="gh-root gh-frame">
+        <WorkspacePageHeader electron={isElectron} className="gh-topbar">
+          <span className="gh-topbar-title">Home</span>
+        </WorkspacePageHeader>
+        <div className="gh-scroll">
+          <div className="gh-page">
+            <div>
+              <h1 className="gh-greeting">
+                {greetingFor()}
+                <span className="gh-greeting-sub">Micah</span>
+              </h1>
+              <p className="gh-lede">
+                I checked your threads.
+                <br />
+                {readyLine}
+              </p>
+              {noteParts.length > 0 ? <p className="gh-note">{noteParts.join("; ")}</p> : null}
 
-            <section aria-labelledby="gh-needs-you">
-              <h2 id="gh-needs-you" className="gh-section-label gh-needs-label">
-                <span>
-                  Needs you
-                  {waiting.length > 0 ? <span className="gh-count">{waiting.length}</span> : null}
-                </span>
-              </h2>
-              <ul className="gh-index">
-                {waiting.length === 0 ? (
-                  <li className="gh-empty">No approvals or questions waiting.</li>
-                ) : (
-                  waiting.map((thread) => (
-                    <li key={cardDomId(thread)}>
-                      <button
-                        type="button"
-                        className="gh-index-row"
-                        onClick={() => focusCard(thread)}
-                      >
-                        <ProjectTile title={projectTitle(thread) ?? thread.title} />
-                        <span className="gh-index-title">{thread.title}</span>
-                      </button>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </section>
-
-            <section className="gh-running" aria-labelledby="gh-running">
-              <h2 id="gh-running" className="gh-section-label">
-                <span>Running</span>
-                {running.length > 0 ? <span>{running.length} running</span> : null}
-              </h2>
-              {running.length === 0 ? (
-                <div className="gh-empty">No agents are running.</div>
-              ) : (
-                <ul className="gh-running-list">
-                  {running.map((thread) => (
-                    <li key={cardDomId(thread)}>
-                      <button
-                        type="button"
-                        className="gh-running-row"
-                        onClick={() => openChat(thread)}
-                      >
-                        <ProjectTile title={projectTitle(thread) ?? thread.title} />
-                        <span className="gh-index-title">{thread.title}</span>
-                        <span className="gh-running-meta">
-                          {projectTitle(thread) ? <span>{projectTitle(thread)} ·</span> : null}
-                          <span>
-                            {formatAgo(thread.runtime?.activityStartedAt ?? thread.updatedAt)}
+              <section aria-label="Needs you">
+                <ul className="gh-index">
+                  {visibleRows.map((thread) => {
+                    const isDone = isHidden(hidden, thread);
+                    return (
+                      <li key={cardDomId(thread)}>
+                        <button
+                          type="button"
+                          className="gh-index-row"
+                          data-done={isDone ? "true" : "false"}
+                          aria-label={isDone ? `Show ${thread.title} again` : undefined}
+                          onClick={() => (isDone ? unhideRequest(thread) : focusCard(thread))}
+                        >
+                          <span className="gh-index-tile">
+                            {isDone ? (
+                              <CheckIcon aria-hidden />
+                            ) : (
+                              <ProjectIcon
+                                project={projectOf(thread)}
+                                fallbackTitle={thread.title}
+                              />
+                            )}
                           </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
+                          <span className="gh-index-title">{thread.title}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
+                {listRows.length === 0 ? (
+                  <p className="gh-empty">No approvals or questions are waiting.</p>
+                ) : null}
+                {listRows.length > LIST_LIMIT ? (
+                  <button
+                    type="button"
+                    className="gh-pill"
+                    onClick={() => setShowAll((value) => !value)}
+                  >
+                    {showAll ? <ChevronUpIcon aria-hidden /> : <ChevronDownIcon aria-hidden />}
+                    {showAll ? "Show fewer" : `Show all ${listRows.length}`}
+                  </button>
+                ) : null}
+              </section>
+
+              <section className="gh-moving" aria-labelledby="gh-moving">
+                <h2 id="gh-moving" className="gh-section-label">
+                  <span>Moving</span>
+                  <button type="button" className="gh-link" onClick={() => openSpaces()}>
+                    All spaces
+                  </button>
+                </h2>
+                {moving.length === 0 ? (
+                  <p className="gh-empty">No agents are working right now.</p>
+                ) : (
+                  <ul className="gh-moving-list">
+                    {moving.map((space) => (
+                      <li key={space.key}>
+                        <button
+                          type="button"
+                          className="gh-moving-row"
+                          onClick={() => openThread(space.threads[0]!)}
+                        >
+                          <ProjectIcon project={space.project} fallbackTitle={space.title} />
+                          <span className="gh-index-title">{space.title}</span>
+                          <span className="gh-moving-meta">
+                            {space.threads.length > 1 ? `${space.threads.length} running · ` : ""}
+                            {formatAgo(new Date(space.latest).toISOString())}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+
+            <section className="gh-cards" aria-label="Waiting cards">
+              {waiting.length === 0 ? (
+                <div className="gh-cards-empty">
+                  You're all caught up. Cards appear here when an agent asks for approval or asks
+                  you a question.
+                </div>
+              ) : (
+                waiting.map((thread) => (
+                  <NeedsYouCard
+                    key={cardDomId(thread)}
+                    thread={thread}
+                    project={projectOf(thread)}
+                    focused={focusedKey === cardDomId(thread)}
+                    onOpenChat={() => openThread(thread)}
+                    onHide={() => hideRequest(thread)}
+                  />
+                ))
               )}
             </section>
           </div>
-
-          <section className="gh-cards" aria-label="Needs you">
-            {waiting.length === 0 ? (
-              <div className="gh-cards-empty">
-                You're all caught up. Cards appear here when an agent asks for approval or asks you
-                a question.
-              </div>
-            ) : (
-              waiting.map((thread) => (
-                <NeedsYouCard
-                  key={cardDomId(thread)}
-                  thread={thread}
-                  projectTitle={projectTitle(thread)}
-                  focused={focusedKey === cardDomId(thread)}
-                  onOpenChat={() => openChat(thread)}
-                />
-              ))
-            )}
-          </section>
         </div>
       </div>
     </SidebarInset>

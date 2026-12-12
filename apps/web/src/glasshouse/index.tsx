@@ -2,8 +2,10 @@ import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { GlasshouseHome } from "./GlasshouseHome";
+import { GlasshouseSpaces } from "./GlasshouseSpaces";
+import { SPACES_PATH } from "./model";
 
-export { SidebarHomeLink } from "./SidebarHomeLink";
+export { GlasshouseSidebar } from "./GlasshouseSidebar";
 
 /**
  * A fresh launch (or switching to this frontend) opens Home. A reload keeps the hash route,
@@ -20,7 +22,7 @@ function isFreshLaunch(): boolean {
 const startupFlag = window as Window & { __glasshouseStartupHandled?: boolean };
 
 /**
- * The one entry point the root layout mounts. Home ("#/") shows Glasshouse; every other route,
+ * The one entry point the root layout mounts. Home ("#/") and Spaces ("#/spaces") show Glasshouse; every other route,
  * including the stock thread route, renders T3's own page unchanged.
  */
 export function GlasshouseOutlet() {
@@ -34,7 +36,10 @@ export function GlasshouseOutlet() {
     if (pathname !== "/" && isFreshLaunch()) void navigate({ to: "/", replace: true });
   }, [navigate, pathname]);
 
-  return pathname === "/" ? <GlasshouseHome /> : <Outlet />;
+  if (pathname === "/") return <GlasshouseHome />;
+  // "#/spaces" is not in T3's route table, so it is drawn here before T3's not-found page.
+  if (pathname === SPACES_PATH) return <GlasshouseSpaces />;
+  return <Outlet />;
 }
 
 /** Home lives at "#/", so startup must not jump from it to the server's bootstrap thread. */

@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import {
   buildPendingUserInputAnswers,
   type PendingUserInputDraftAnswer,
@@ -25,6 +28,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { ProjectFavicon } from "../components/ProjectFavicon";
 import { useEnvironmentScope } from "../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -32,9 +36,10 @@ import { formatAgo } from "./time";
 
 export interface NeedsYouCardProps {
   readonly thread: EnvironmentThreadShell;
-  readonly projectTitle: string | null;
+  readonly project: EnvironmentProject | null;
   readonly focused: boolean;
   readonly onOpenChat: () => void;
+  readonly onHide: () => void;
 }
 
 function failureMessage(result: unknown, fallback: string): string | null {
@@ -45,7 +50,8 @@ function failureMessage(result: unknown, fallback: string): string | null {
   return failure instanceof Error && failure.message ? failure.message : fallback;
 }
 
-export function NeedsYouCard({ thread, projectTitle, focused, onOpenChat }: NeedsYouCardProps) {
+export function NeedsYouCard({ thread, project, focused, onOpenChat, onHide }: NeedsYouCardProps) {
+  const projectTitle = project?.title ?? null;
   const ref = scopeThreadRef(thread.environmentId, thread.id);
   // Subscribes to this thread's detail stream, which carries the live request.
   const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(ref));
@@ -63,9 +69,17 @@ export function NeedsYouCard({ thread, projectTitle, focused, onOpenChat }: Need
       aria-label={thread.title}
     >
       <header className="gh-card-head">
-        <ProjectTile title={projectTitle ?? thread.title} />
+        <ProjectIcon project={project} fallbackTitle={thread.title} />
         <span className="gh-card-title">{thread.title}</span>
         <span className="gh-time">{formatAgo(since)}</span>
+        <button
+          type="button"
+          className="gh-icon-btn"
+          aria-label="Hide this card on this device"
+          onClick={onHide}
+        >
+          <CheckIcon aria-hidden />
+        </button>
       </header>
       <div className="gh-card-body">
         <div className="gh-crumb">
@@ -92,6 +106,22 @@ export function NeedsYouCard({ thread, projectTitle, focused, onOpenChat }: Need
 
 export function cardDomId(thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) {
   return `gh-card-${thread.environmentId}-${thread.id}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
+/** The project's own icon (emoji, monogram or favicon), as T3 shows it. */
+export function ProjectIcon({
+  project,
+  fallbackTitle,
+}: {
+  readonly project: EnvironmentProject | null;
+  readonly fallbackTitle: string;
+}) {
+  if (!project) return <ProjectTile title={fallbackTitle} />;
+  return (
+    <span className="gh-project-icon" aria-hidden>
+      <ProjectFavicon project={project} className="size-full" />
+    </span>
+  );
 }
 
 export function ProjectTile({ title }: { readonly title: string }) {
@@ -205,7 +235,6 @@ function ApprovalBody({
             key={button.decision}
             type="button"
             className="gh-btn"
-            data-variant={button.primary ? "primary" : undefined}
             disabled={disabled}
             onClick={() => void onDecide(button.decision)}
           >
