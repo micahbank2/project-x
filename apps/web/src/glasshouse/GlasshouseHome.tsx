@@ -66,6 +66,17 @@ interface MovingSpace {
   readonly latest: number;
 }
 
+/** When the agent's current run started. */
+function startedAt(thread: EnvironmentThreadShell): number {
+  return timeOf(thread.runtime?.activityStartedAt ?? thread.updatedAt);
+}
+
+/** How long the agent has worked, such as "working for 12m". */
+function workedFor(thread: EnvironmentThreadShell): string {
+  const ago = formatAgo(new Date(startedAt(thread)).toISOString());
+  return ago === "now" || ago === "" ? "just started" : `working for ${ago}`;
+}
+
 export function GlasshouseHome() {
   useMinuteTick();
   const displayName = useDisplayName();
@@ -96,7 +107,7 @@ export function GlasshouseHome() {
   for (const thread of threads.filter(isMoving)) {
     const key = projectKeyOfThread(thread);
     const project = projectOf(thread);
-    const started = timeOf(thread.runtime?.activityStartedAt ?? thread.updatedAt);
+    const started = startedAt(thread);
     const current = movingBySpace.get(key);
     movingBySpace.set(key, {
       project,
@@ -107,6 +118,9 @@ export function GlasshouseHome() {
     });
   }
   const moving = [...movingBySpace.values()].toSorted((a, b) => b.latest - a.latest);
+  const movingThreads = moving
+    .flatMap((space) => space.threads.map((thread) => ({ space, thread })))
+    .toSorted((a, b) => startedAt(b.thread) - startedAt(a.thread));
 
   const focusCard = (thread: EnvironmentThreadShell) => {
     const id = cardDomId(thread);
@@ -116,7 +130,7 @@ export function GlasshouseHome() {
 
   const readyLine =
     waiting.length === 0
-      ? "Nothing is waiting for your review."
+      ? "No agents are waiting for your answer."
       : `${countPhrase(waiting.length).replace(/ things?$/, "")} ${waiting.length === 1 ? "agent is" : "agents are"} waiting for your answer.`;
   const noteParts: string[] = [];
   if (moving.length > 0)
@@ -180,9 +194,6 @@ export function GlasshouseHome() {
                     );
                   })}
                 </ul>
-                {listRows.length === 0 ? (
-                  <p className="gh-empty">No approvals or questions are waiting.</p>
-                ) : null}
                 {listRows.length > LIST_LIMIT ? (
                   <button
                     type="button"
@@ -206,18 +217,19 @@ export function GlasshouseHome() {
                   <p className="gh-empty">No agents are working right now.</p>
                 ) : (
                   <ul className="gh-moving-list">
-                    {moving.map((space) => (
-                      <li key={space.key}>
+                    {movingThreads.map(({ space, thread }) => (
+                      <li key={cardDomId(thread)}>
                         <button
                           type="button"
                           className="gh-moving-row"
-                          onClick={() => openThread(space.threads[0]!)}
+                          onClick={() => openThread(thread)}
                         >
                           <ProjectIcon project={space.project} fallbackTitle={space.title} />
-                          <span className="gh-index-title">{space.title}</span>
-                          <span className="gh-moving-meta">
-                            {space.threads.length > 1 ? `${space.threads.length} running · ` : ""}
-                            {formatAgo(new Date(space.latest).toISOString())}
+                          <span className="flex min-w-0 flex-col pr-7 text-left leading-tight">
+                            <span className="gh-index-title">{displayTitle(thread.title)}</span>
+                            <span className="text-xs text-(--gh-text-faint) tabular-nums">
+                              {space.title} · {workedFor(thread)}
+                            </span>
                           </span>
                         </button>
                       </li>
