@@ -1,10 +1,13 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import { SquarePenIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { isElectron } from "../env";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
+import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { useMinuteTick, useOpenThread } from "./GlasshouseHome";
 import {
@@ -33,6 +36,8 @@ function scrollToPendingSpace() {
 export function GlasshouseSpaces() {
   useMinuteTick();
   const openThread = useOpenThread();
+  // T3's own new-thread action, the one its sidebar uses for a project.
+  const { handleNewThread } = useHandleNewThread();
   const projects = useProjects();
   const threads = useVisibleThreadShells().filter((thread) => thread.archivedAt === null);
 
@@ -80,6 +85,16 @@ export function GlasshouseSpaces() {
                       {spaceThreads.length} {spaceThreads.length === 1 ? "thread" : "threads"}
                       {waiting > 0 ? ` · ${waiting} waiting` : ""}
                     </span>
+                    <button
+                      type="button"
+                      className="gh-space-new"
+                      onClick={() =>
+                        void handleNewThread(scopeProjectRef(project.environmentId, project.id))
+                      }
+                    >
+                      <SquarePenIcon aria-hidden />
+                      <span>New thread</span>
+                    </button>
                   </header>
                   {spaceThreads.length === 0 ? (
                     <p className="gh-space-empty">No threads yet.</p>
