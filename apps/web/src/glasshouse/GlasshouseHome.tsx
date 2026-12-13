@@ -117,7 +117,7 @@ export function GlasshouseHome() {
   const readyLine =
     waiting.length === 0
       ? "Nothing is waiting for your review."
-      : `${countPhrase(waiting.length)} ${waiting.length === 1 ? "is" : "are"} ready for your review.`;
+      : `${countPhrase(waiting.length).replace(/ things?$/, "")} ${waiting.length === 1 ? "agent is" : "agents are"} waiting for your answer.`;
   const noteParts: string[] = [];
   if (moving.length > 0)
     noteParts.push(`${joinNames(moving.slice(0, 2).map((m) => m.title))} live`);
