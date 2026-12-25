@@ -2,7 +2,10 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import {
+  resolveThreadListStatus,
+  waitsOnlyOnUserAction,
+} from "@t3tools/client-runtime/state/thread-status";
 import { useRouter } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 
@@ -16,13 +19,20 @@ const ENDED_RUN_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /** A thread that waits on an approval or an answer from the user.
- *  The thread shell does not say which run asked, so the latest run stands in for it:
- *  a request left open after that run ended (for example, the server shut down) is not waiting. */
+ *  A question stays open after its run ends, as a bot's often does, and the answer starts the
+ *  agent again. An approval does not: the thread shell does not say which run asked, so an
+ *  approval left open after the latest run ended (for example, the server shut down) is dead. */
 export function needsYou(thread: EnvironmentThreadShell): boolean {
   if (thread.archivedAt !== null) return false;
-  if (!thread.hasPendingApprovals && !thread.hasPendingUserInput) return false;
+  if (thread.hasPendingUserInput) return true;
+  if (!thread.hasPendingApprovals) return false;
   const runStatus = thread.latestRun?.status;
   return runStatus === undefined || !ENDED_RUN_STATUSES.has(runStatus);
+}
+
+/** Waits for something only the user can finish, such as a sign-in, that has no question to answer. */
+export function waitsWithoutCard(thread: EnvironmentThreadShell): boolean {
+  return thread.source.pendingRuntimeRequest?.userOnly === true || waitsOnlyOnUserAction(thread);
 }
 
 /** A thread whose agent is working right now. */

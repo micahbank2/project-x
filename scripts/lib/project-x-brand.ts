@@ -11,6 +11,10 @@ export function isProjectXVersion(version: string | undefined): boolean {
 // Copy that would be false in a renamed build, before the plain rename.
 const REWRITES: ReadonlyArray<readonly [string, string]> = [
   [
+    "Anonymous usage data is turned off by the UPCOMPUTER_TELEMETRY_ENABLED environment variable.",
+    "This copy sends no usage data to anyone.",
+  ],
+  [
     "Turned off by the UPCOMPUTER_TELEMETRY_ENABLED environment variable.",
     "Off for good. This copy sends no usage data to anyone.",
   ],

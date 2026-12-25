@@ -25,14 +25,17 @@ import {
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
   TerminalIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { useState } from "react";
 
+import { ApprovalText } from "../components/chat/ApprovalText";
 import { ProjectFavicon } from "../components/ProjectFavicon";
 import { useEnvironmentScope } from "../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
-import { displayTitle } from "./model";
+import { explainApproval } from "./explainRequest";
+import { displayTitle, waitsWithoutCard } from "./model";
 import { formatAgo } from "./time";
 
 export interface NeedsYouCardProps {
@@ -94,6 +97,8 @@ export function NeedsYouCard({ thread, project, focused, onOpenChat, onHide }: N
           <ApprovalBody thread={thread} approval={approval} onOpenChat={onOpenChat} />
         ) : userInput ? (
           <QuestionBody thread={thread} userInput={userInput} onOpenChat={onOpenChat} />
+        ) : waitsWithoutCard(thread) ? (
+          <OnlyInChat onOpenChat={onOpenChat} />
         ) : (
           <div className="gh-sent">
             <CheckIcon aria-hidden />
@@ -149,14 +154,32 @@ function LoadingRequest({ onOpenChat }: { readonly onOpenChat: () => void }) {
   );
 }
 
+function OnlyInChat({ onOpenChat }: { readonly onOpenChat: () => void }) {
+  return (
+    <>
+      <div className="gh-request">
+        <div className="gh-request-label">Only you can do this</div>
+        <p className="gh-plain">
+          The agent waits for something that is not a yes or no, such as a sign-in or a password.
+          The chat shows what it needs.
+        </p>
+      </div>
+      <div className="gh-actions">
+        <button type="button" className="gh-btn" onClick={onOpenChat}>
+          Open chat
+        </button>
+      </div>
+    </>
+  );
+}
+
 const APPROVAL_BUTTONS: ReadonlyArray<{
   readonly decision: ProviderApprovalDecision;
-  readonly fallbackLabel: string;
-  readonly primary: boolean;
+  readonly label: string;
 }> = [
-  { decision: "accept", fallbackLabel: "Approve", primary: true },
-  { decision: "acceptForSession", fallbackLabel: "Always allow", primary: false },
-  { decision: "decline", fallbackLabel: "Decline", primary: false },
+  { decision: "accept", label: "Approve" },
+  { decision: "acceptForSession", label: "Always allow in this chat" },
+  { decision: "decline", label: "Decline" },
 ];
 
 function approvalKindLabel(approval: ThreadPendingApproval): string {
@@ -178,6 +201,18 @@ function ApprovalIcon({ approval }: { readonly approval: ThreadPendingApproval }
   return <ShieldQuestionIcon aria-hidden />;
 }
 
+function ApprovalSteps({ steps }: { readonly steps: ReadonlyArray<string> }) {
+  if (steps.length === 1) return <p className="gh-plain">{steps[0]}</p>;
+  return (
+    <ol className="gh-plain gh-plain-steps">
+      {steps.map((step, index) => (
+        // oxlint-disable-next-line react/no-array-index-key -- steps never reorder and two may read alike
+        <li key={index}>{step}</li>
+      ))}
+    </ol>
+  );
+}
+
 function ApprovalBody({
   thread,
   approval,
@@ -195,13 +230,21 @@ function ApprovalBody({
   const [error, setError] = useState<string | null>(null);
   const live = approval.responseCapability === "live";
   const disabled = busy || !live || !canOperate;
+  const explanation = explainApproval(approval);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const showDetails = explanation.showRaw || detailsOpen;
 
-  // When a provider sends its own list of choices, only offer the ones it accepts.
+  // When a provider sends its own list of choices, only offer the ones it accepts. One tap here
+  // never allows more than this request when the request is risky or not understood.
   const buttons = APPROVAL_BUTTONS.filter(
     (button) =>
-      approval.options === undefined ||
-      approval.options.some((candidate) => candidate.decision === button.decision),
-  ).map((button) => ({ ...button, label: button.fallbackLabel }));
+      (approval.options === undefined ||
+        approval.options.some((candidate) => candidate.decision === button.decision)) &&
+      (button.decision !== "acceptForSession" || !explanation.showRaw),
+  );
+  const warnings = (approval.options ?? []).flatMap((option) =>
+    option.warning && option.decision === "accept" ? [option.warning] : [],
+  );
 
   const onDecide = async (decision: ProviderApprovalDecision) => {
     if (disabled) return;
@@ -222,8 +265,39 @@ function ApprovalBody({
           <ApprovalIcon approval={approval} />
           <span>{approvalKindLabel(approval)}</span>
         </div>
-        {approval.detail ? <div className="gh-code">{approval.detail}</div> : null}
-        {approval.reason ? <div className="gh-request-note">{approval.reason}</div> : null}
+        <ApprovalSteps steps={explanation.steps} />
+        {explanation.risks.length > 0 || warnings.length > 0 ? (
+          <ul className="gh-risks" aria-label="Before you approve">
+            {[...explanation.risks, ...warnings].map((risk) => (
+              <li key={risk}>
+                <TriangleAlertIcon aria-hidden />
+                <span>{risk}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {approval.reason ? (
+          <div className="gh-request-note">The agent says: {approval.reason}</div>
+        ) : null}
+        {approval.detail ? (
+          <>
+            {explanation.showRaw ? null : (
+              <button
+                type="button"
+                className="gh-link gh-details-toggle"
+                aria-expanded={detailsOpen}
+                onClick={() => setDetailsOpen((open) => !open)}
+              >
+                {detailsOpen ? "Hide details" : "Show details"}
+              </button>
+            )}
+            {showDetails ? (
+              <div className="gh-code">
+                <ApprovalText text={approval.detail} label="Exactly what the agent asked" />
+              </div>
+            ) : null}
+          </>
+        ) : null}
         {!live ? (
           <div className="gh-request-note">
             The agent's process has stopped. Open the chat to restart it.
@@ -279,7 +353,8 @@ function QuestionBody({
   const [error, setError] = useState<string | null>(null);
 
   const questions = userInput.questions;
-  const live = userInput.responseCapability === "live";
+  // "message" is a question the agent left behind when it stopped. The answer starts it again.
+  const live = userInput.responseCapability !== "not_resumable";
   const disabled = busy || !live || !canOperate;
   const single = questions.length === 1 && !questions[0]!.multiSelect;
   const customAllowed = questions.length === 1 && questions[0]!.allowCustomAnswer !== false;

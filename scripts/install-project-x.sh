@@ -235,6 +235,8 @@ in_build_shell() {
     "GIT_CONFIG_GLOBAL=/dev/null"
     "GIT_TERMINAL_PROMPT=0"
     "CSC_IDENTITY_AUTO_DISCOVERY=false"
+    # Less memory and a smaller app. These files only help people who debug it.
+    "T3CODE_WEB_SOURCEMAP=0"
   )
   for name in HTTPS_PROXY https_proxy NO_PROXY no_proxy NODE_EXTRA_CA_CERTS SSL_CERT_FILE; do
     if [ -n "${!name:-}" ]; then settings[${#settings[@]}]="$name=${!name}"; fi

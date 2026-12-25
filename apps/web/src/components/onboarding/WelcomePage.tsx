@@ -463,7 +463,7 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
       ? gt`Your organization turned off anonymous usage data.`
       : preference?.lockedBy === "environment"
         ? gt`Anonymous usage data is turned off by the UPCOMPUTER_TELEMETRY_ENABLED environment variable.`
-        : preference?.enabled === false
+        : preference?.enabled === false || !isProductFeatureShown("usageDataNotice")
           ? gt`Anonymous usage data is off.`
           : undefined);
   return (

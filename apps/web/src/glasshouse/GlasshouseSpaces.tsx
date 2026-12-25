@@ -88,6 +88,7 @@ export function GlasshouseSpaces() {
                     <button
                       type="button"
                       className="gh-space-new"
+                      aria-label={`New thread in ${project.title}`}
                       onClick={() =>
                         void handleNewThread(scopeProjectRef(project.environmentId, project.id))
                       }

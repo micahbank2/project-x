@@ -259,6 +259,9 @@ export function GlasshouseHome() {
               )}
             </section>
           </div>
+          <p className="gh-credit">
+            Project X is unofficial. It is based on Up.computer and T3 Code.
+          </p>
         </div>
       </div>
     </SidebarInset>

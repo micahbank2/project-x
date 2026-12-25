@@ -535,5 +535,10 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
 
   // Project X, an unofficial copy: both originals' terms ask for a plain credit by name.
   { path: "OVERNIGHT.md", line: /based on Up\.computer and T3 Code/, reason: PROJECT_X },
+  {
+    path: "apps/web/src/glasshouse/",
+    line: /based on Up\.computer and T3 Code/,
+    reason: PROJECT_X,
+  },
   { path: "scripts/lib/project-x-brand.ts", line: /based on Up\.computer/, reason: PROJECT_X },
 ];

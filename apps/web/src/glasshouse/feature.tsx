@@ -21,6 +21,16 @@ function launchedAtFrontDoor(): boolean {
 // Read before the first navigation, which may already have left "/" when the app shell mounts.
 let openHomeOnLaunch = typeof window !== "undefined" && launchedAtFrontDoor();
 
+// The app asks for a GitHub star for the original project. In this copy that would read as a star
+// for Project X, so the question counts as already answered.
+if (typeof window !== "undefined") {
+  try {
+    window.localStorage.setItem("t3code:github-star-prompt:dismissed", "true");
+  } catch {
+    // Without storage the question may show once.
+  }
+}
+
 function OpenHomeOnLaunch() {
   const navigate = useNavigate();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one-time startup redirect to Home
