@@ -2,6 +2,7 @@
 import * as NodeFS from "node:fs";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { UPCOMPUTER_PRODUCT_FLAGS } from "@t3tools/shared/productFlags";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
@@ -72,6 +73,15 @@ it("renames the app in shown text but keeps the credit and web addresses", () =>
   assert.equal(projectXText("Restart Up.computer's server"), "Restart Project X's server");
   assert.equal(projectXText("https://up.computer/download/"), "https://up.computer/download/");
   assert.equal(projectXText(PROJECT_X_CREDIT), PROJECT_X_CREDIT);
+});
+
+// A merge from the original can turn one of these back on without a clash.
+it("still hides what belongs to the original app", () => {
+  const { cliCommand, mobileApp, usageDataNotice } = UPCOMPUTER_PRODUCT_FLAGS;
+  assert.deepEqual(
+    { cliCommand, mobileApp, usageDataNotice },
+    { cliCommand: false, mobileApp: false, usageDataNotice: false },
+  );
 });
 
 it("leaves every other build alone", () => {
