@@ -4,6 +4,7 @@
 #   ./scripts/project-x-server.sh            build this checkout, start it, and keep it running
 #   ./scripts/project-x-server.sh pair       print a one-time address to open it from your own computer
 #   ./scripts/project-x-server.sh status     say whether it runs, and who can reach it
+#   ./scripts/project-x-server.sh run        run it in this window, to see what goes wrong
 #   ./scripts/project-x-server.sh remove     stop it and remove the service; your data stays
 #
 # Private by default: it answers only on this computer (127.0.0.1). It opens nothing to the
@@ -140,6 +141,9 @@ Environment=$(quoted "PATH=$HOME/.local/bin:$(node_home)/bin:/usr/local/bin:/usr
 Restart=on-failure
 RestartSec=5
 UMask=0077
+# At each start the server prints a one-time sign-in address, which has no place in the system log.
+StandardOutput=null
+StandardError=journal
 NoNewPrivileges=yes
 
 [Install]
@@ -173,7 +177,7 @@ start() {
     if check_private; then break; fi
     sleep 1
   done
-  check_private || stop "Project X did not start. Read: journalctl --user -u $UNIT -n 50"
+  check_private || stop "Project X did not start. To see why, run: ./scripts/project-x-server.sh run"
   # Without this, Linux stops the service when you sign out.
   loginctl enable-linger "$(id -un)" 2>/dev/null ||
     say "It stops when you sign out. An admin can change that with: sudo loginctl enable-linger $(id -un)"
@@ -193,6 +197,10 @@ set_up() {
 
 case "${1:-}" in
   "") set_up ;;
+  run)
+    systemctl --user stop "$UNIT" 2>/dev/null || true
+    project_x serve --host "$HOST" --port "$PORT" --base-dir "$DATA" "$HOME"
+    ;;
   pair) project_x pair --base-dir "$DATA" ;;
   status)
     if check_private; then
@@ -207,5 +215,5 @@ case "${1:-}" in
     systemctl --user daemon-reload
     say "Stopped and removed. Your chats and settings are still in $DATA, and the tools in $TOOLS."
     ;;
-  *) stop "Use: project-x-server.sh [pair | status | remove]" ;;
+  *) stop "Use: project-x-server.sh [pair | status | run | remove]" ;;
 esac

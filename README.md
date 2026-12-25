@@ -1,3 +1,8 @@
+> **Project X** (this branch) is an unofficial copy, based on Up.computer and T3 Code. Their makers did not
+> make it and do not support it. [Install it on a Mac](scripts/install-project-x.sh) ·
+> [Bring in updates](docs/project-x-updates.md) · [Always-on computer](docs/project-x-server.md) ·
+> [Licence](LICENSE)
+
 # Up.computer
 
 [![Latest release](https://img.shields.io/github/v/release/krl-gr/upcomputer?label=release)](https://github.com/krl-gr/upcomputer/releases/latest)

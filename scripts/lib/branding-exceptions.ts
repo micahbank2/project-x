@@ -41,6 +41,7 @@ const PROJECT_X = "Project X credits the projects it is based on (TRADEMARK.md).
 
 export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   // Project X, an unofficial copy: both originals' terms ask for a plain credit by name.
+  { path: "README.md", line: /based on Up\.computer and T3 Code/, reason: PROJECT_X },
   { path: "OVERNIGHT.md", line: /based on Up\.computer and T3 Code/, reason: PROJECT_X },
   {
     path: "apps/web/src/glasshouse/",

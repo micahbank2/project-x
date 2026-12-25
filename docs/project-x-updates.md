@@ -113,4 +113,5 @@ A dry run against older versions, up to 4 weeks back, clashed in the files marke
 | `apps/web/vite.config.ts`, `apps/server/vite.config.ts`, `apps/desktop/vite.config.ts`                  | Put the name Project X in the finished app.                                      |
 | `scripts/build-desktop-artifact.ts`, `scripts/lib/brand-assets.ts`, `scripts/apply-web-brand-assets.ts` | Its own icons, licence file and credit.                                          |
 | `scripts/lib/branding-exceptions.ts`                                                                    | Allows the credit by name.                                                       |
+| `README.md`                                                                                             | Says at the top that this copy is unofficial.                                    |
 | Seven test files next to these                                                                          | Follow the changes above.                                                        |
