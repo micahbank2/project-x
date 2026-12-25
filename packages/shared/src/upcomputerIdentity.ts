@@ -82,9 +82,9 @@ function isUpcomputerDemoVersion(version: string): boolean {
  * an official update can never replace it.
  */
 export const PROJECT_X_APP_NAME = "Project X";
-export const PROJECT_X_APP_ID = "local.projectx.desktop";
-export const PROJECT_X_HOME_DIRECTORY_NAME = ".project-x";
-export const PROJECT_X_FIRST_PORT = 47_730;
+const PROJECT_X_APP_ID = "local.projectx.desktop";
+const PROJECT_X_HOME_DIRECTORY_NAME = ".project-x";
+const PROJECT_X_FIRST_PORT = 47_730;
 
 /**
  * The separate identity of a local build (local test, demo or Project X): app and
