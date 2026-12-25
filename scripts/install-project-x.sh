@@ -23,7 +23,7 @@ RUST_VERSION="1.100.1"
 APP_NAME="Project X"
 APP_ID="local.projectx.desktop"
 MIN_MACOS="13.5"
-NEED_GB=15
+NEED_GB=12
 
 ROOT="$HOME/.project-x-build"
 APPS="$HOME/Applications"
@@ -96,7 +96,8 @@ check_mac() {
   fi
 
   # Asked before git runs: without these tools, macOS answers "git" with a pop-up.
-  if ! xcode-select -p >/dev/null 2>&1 || ! xcrun --find clang >/dev/null 2>&1; then
+  if ! xcode-select -p >/dev/null 2>&1 || ! xcrun --find clang >/dev/null 2>&1 ||
+    ! xcrun --find python3 >/dev/null 2>&1; then
     stop "This Mac is missing Apple's free developer tools, which $APP_NAME needs to be built.
 Paste this, press Return, and click Install in the window that opens:
 
