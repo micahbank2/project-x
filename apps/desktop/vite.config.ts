@@ -6,6 +6,7 @@ import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
+import { projectXBrandPlugins } from "../../scripts/lib/project-x-brand.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 const repoEnv = loadRepoEnv();
@@ -97,6 +98,7 @@ export default defineConfig({
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
       define: publicConfigDefine,
+      plugins: projectXBrandPlugins(),
       // Main only uses a small set of schemas; avoid pulling unused client/RPC re-exports at boot.
       inputOptions: {
         treeshake: {

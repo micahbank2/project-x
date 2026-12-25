@@ -16,6 +16,7 @@ describe("resolveUpcomputerBuildKind", () => {
     expect(kind("0.0.37-beta.1")).toBe("rc");
     expect(kind("0.0.37-localtest.25")).toBe("localtest");
     expect(kind("0.0.37-demo.2")).toBe("localtest");
+    expect(kind("0.0.37-projectx.1")).toBe("localtest");
     expect(kind("0.0.41-nightly.20260911.7")).toBe("nightly");
     expect(kind("0.0.41-preview.20260911.7")).toBe("nightly");
   });

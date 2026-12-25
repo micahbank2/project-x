@@ -116,13 +116,15 @@ export const UPCOMPUTER_PRODUCT_FLAGS: ProductFlags = Object.freeze({
   mcpOAuth: true,
   scheduledTaskWebhooks: true,
   defaultBrowser: true,
-  cliCommand: true,
+  // Project X: `up` belongs to the official app, which may be installed beside this copy.
+  cliCommand: false,
   mcpApps: true,
-  usageDataNotice: true,
+  // Project X: it sends no usage data, and the official phone app cannot show Home or Spaces.
+  usageDataNotice: false,
   t3Chat: false,
   triage: false,
   fleetTrackSwitch: false,
-  mobileApp: true,
+  mobileApp: false,
   standaloneCli: false,
   issues: false,
   subagents: false,

@@ -77,7 +77,17 @@ function isUpcomputerDemoVersion(version: string): boolean {
 }
 
 /**
- * The separate identity of a local build (local test or demo): app and
+ * Project X (`X.Y.Z-projectx.N`), an unofficial copy for daily use. Like the other local builds it
+ * has its own state, bundle id, port and no update feed, so it runs next to the official app and
+ * an official update can never replace it.
+ */
+export const PROJECT_X_APP_NAME = "Project X";
+export const PROJECT_X_APP_ID = "local.projectx.desktop";
+export const PROJECT_X_HOME_DIRECTORY_NAME = ".project-x";
+export const PROJECT_X_FIRST_PORT = 47_730;
+
+/**
+ * The separate identity of a local build (local test, demo or Project X): app and
  * Electron profile name, bundle id and home directory. `undefined` for
  * Alpha, nightly and dev builds, which keep the V1 identity.
  */
@@ -87,6 +97,8 @@ export interface UpcomputerLocalBuildIdentity {
   readonly menuBarName: string;
   readonly appId: string;
   readonly homeDirectoryName: string;
+  /** First port the desktop backend tries; `undefined` keeps the official app's. */
+  readonly firstPort?: number;
 }
 
 export function resolveUpcomputerLocalBuildIdentity(
@@ -98,6 +110,15 @@ export function resolveUpcomputerLocalBuildIdentity(
       menuBarName: UPCOMPUTER_LOCAL_TEST_APP_NAME,
       appId: UPCOMPUTER_LOCAL_TEST_APP_ID,
       homeDirectoryName: UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME,
+    };
+  }
+  if (/^\d+\.\d+\.\d+-projectx\.\d+$/.test(version)) {
+    return {
+      appName: PROJECT_X_APP_NAME,
+      menuBarName: PROJECT_X_APP_NAME,
+      appId: PROJECT_X_APP_ID,
+      homeDirectoryName: PROJECT_X_HOME_DIRECTORY_NAME,
+      firstPort: PROJECT_X_FIRST_PORT,
     };
   }
   if (isUpcomputerDemoVersion(version)) {

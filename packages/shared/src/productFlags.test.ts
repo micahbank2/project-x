@@ -74,7 +74,7 @@ describe("product flags", () => {
     expect(
       isProductSettingsSearchItemShown(UPCOMPUTER_PRODUCT_FLAGS, "keep-threads-with-pull-requests"),
     ).toBe(false);
-    expect(isProductSettingsSearchItemShown(UPCOMPUTER_PRODUCT_FLAGS, "mobile-app")).toBe(true);
+    expect(isProductSettingsSearchItemShown(UPCOMPUTER_PRODUCT_FLAGS, "mobile-app")).toBe(false);
     expect(isProductSettingsSearchItemShown(UPCOMPUTER_PRODUCT_FLAGS, "device-hub")).toBe(true);
     expect(
       isProductSettingsSearchItemShown(UPCOMPUTER_PRODUCT_FLAGS, "keybinding-terminal.toggle"),

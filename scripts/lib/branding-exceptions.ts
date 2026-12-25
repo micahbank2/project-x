@@ -37,6 +37,8 @@ const TRIAGE_COMMAND = "Triage on the phone, which the `triage` product flag hid
 const CLI_INSTALL =
   "The unlisted `install` command, which links upstream's npm `t3`; the desktop app installs `up`.";
 
+const PROJECT_X = "Project X credits the projects it is based on (TRADEMARK.md).";
+
 export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   {
     path: "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml",
@@ -530,4 +532,8 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
     line: /combines the smoothness of T3's cross-platform experience/,
     reason: "A post from X, quoted word for word.",
   },
+
+  // Project X, an unofficial copy: both originals' terms ask for a plain credit by name.
+  { path: "OVERNIGHT.md", line: /based on Up\.computer and T3 Code/, reason: PROJECT_X },
+  { path: "scripts/lib/project-x-brand.ts", line: /based on Up\.computer/, reason: PROJECT_X },
 ];

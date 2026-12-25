@@ -268,11 +268,15 @@ function serverOsFromNodePlatform(platform: string): ClientOs {
 /** @public */
 export const make = Effect.gen(function* () {
   const telemetryConfig = yield* TelemetryEnvConfig;
+  // Project X never reports to Up.computer's account: without its own key, nothing is sent at all,
+  // not even an answer the user pressed Send on.
+  const hasOwnAccount = telemetryConfig.ingestKey !== UPCOMPUTER_POSTHOG_PROJECT_KEY;
   const hostEnvironment = yield* HostProcess.Environment;
   const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
   const enabledByDefault = !isCiEnvironment(hostEnvironment);
   const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
-  const environmentAllowsAtStartup = enabledAtStartup && !isDoNotTrackSet(hostEnvironment);
+  const environmentAllowsAtStartup =
+    hasOwnAccount && enabledAtStartup && !isDoNotTrackSet(hostEnvironment);
   // A managed policy can switch analytics off over the environment, never on.
   const policyAllows =
     ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
@@ -283,7 +287,7 @@ export const make = Effect.gen(function* () {
   // shell-env cache, so after discovery the live value wins, in either direction.
   const environmentOptOut = Effect.suspend(() => {
     // DO_NOT_TRACK turns telemetry off, also when only the login shell sets it.
-    if (isDoNotTrackSet(hostEnvironment)) return Effect.succeed(true);
+    if (!hasOwnAccount || isDoNotTrackSet(hostEnvironment)) return Effect.succeed(true);
     if (!awaitingShellConsent || hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
       return Effect.succeed(!enabledAtStartup);
     const preference = hostEnvironment.T3CODE_TELEMETRY_ENABLED;
@@ -459,6 +463,7 @@ export const make = Effect.gen(function* () {
 
   const sendNow: AnalyticsService["Service"]["sendNow"] = Effect.fn("AnalyticsService.sendNow")(
     function* (event, properties, options) {
+      if (!hasOwnAccount) return false;
       const uuid = yield* crypto.uuidV7();
       const capturedAt = DateTime.formatIso(yield* DateTime.now);
       if (!options?.anonymous && distinctId !== null && (yield* telemetryEnabled)) {

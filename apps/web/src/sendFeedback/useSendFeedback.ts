@@ -21,6 +21,7 @@ import { useManagedPolicy } from "../state/managedPolicy";
 import type { UserSurveyStatus } from "../userSurvey/surveyParts";
 import { EMPTY_FEEDBACK_DRAFT, feedbackPayload } from "./sendFeedback.logic";
 
+const SEND_FEEDBACK_TO_UPCOMPUTER: boolean = false;
 const OS_LABELS = { darwin: "macOS", linux: "Linux", windows: "Windows", unknown: null } as const;
 const isUserFeedbackError = Schema.is(UserFeedbackError);
 
@@ -44,7 +45,8 @@ export function useSendFeedbackAvailable(): boolean {
     USER_SURVEY_RPC_METHODS.feedback,
   );
   const telemetryAllowed = useManagedPolicy(environmentId)?.limits?.telemetry !== false;
-  return environmentId !== null && allowed && telemetryAllowed;
+  // Project X: the form writes to Up.computer's makers, who cannot help with this copy.
+  return SEND_FEEDBACK_TO_UPCOMPUTER && environmentId !== null && allowed && telemetryAllowed;
 }
 
 /**

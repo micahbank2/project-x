@@ -52,6 +52,32 @@ describe("Up.computer desktop identity", () => {
     }),
   );
 
+  it.effect("Project X keeps its own data folder, app id and name, and never updates itself", () =>
+    Effect.gen(function* () {
+      // Set by an agent that runs inside the official app.
+      const env: NodeJS.ProcessEnv = {
+        T3CODE_HOME: "/Users/alice/.upcomputer",
+        T3CODE_PORT: "3773",
+      };
+      applyUpcomputerStartupEnvironment({
+        env,
+        appVersion: "0.0.44-projectx.1",
+        homeDirectory: "/Users/alice",
+        joinPath: posixJoin,
+      });
+      assert.deepStrictEqual(env, {
+        T3CODE_HOME: "/Users/alice/.project-x",
+        T3CODE_DISABLE_AUTO_UPDATE: "true",
+      });
+
+      const environment = yield* makeEnvironment("0.0.44-projectx.1", env);
+      assert.equal(environment.stateDir, "/Users/alice/.project-x/userdata");
+      assert.equal(environment.appUserModelId, "local.projectx.desktop");
+      assert.equal(environment.displayName, "Project X");
+      assert.equal(environment.menuBarName, "Project X");
+    }),
+  );
+
   it.effect("maps UPCOMPUTER_ variables before the desktop reads its config", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = {

@@ -65,6 +65,7 @@ import {
   findInlinedExternalPackages,
   selectCliRuntimeExternalDependencies,
 } from "./lib/cli-external-packages.ts";
+import { isProjectXVersion, PROJECT_X_CREDIT, projectXText } from "./lib/project-x-brand.ts";
 import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
@@ -1505,6 +1506,8 @@ export function usesLocalMacSigning(options: {
   return (
     options.platform === "mac" &&
     !options.signed &&
+    // Reading the keychain can ask for a password, and the install command must not.
+    !isProjectXVersion(options.version) &&
     resolveUpcomputerLocalBuildIdentity(options.version) !== undefined
   );
 }
@@ -2674,6 +2677,7 @@ export const stageBrowserSecret = Effect.fn("stageBrowserSecret")(function* (inp
 });
 
 export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: {
+  readonly optional?: boolean;
   readonly repoRoot: string;
   readonly stageResourcesDir: string;
   readonly platform: typeof BuildPlatform.Type;
@@ -2695,6 +2699,13 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
       { cwd: input.repoRoot },
     ),
     { label: "build macOS Apple Speech helper", verbose: input.verbose },
+  ).pipe(
+    // The helper needs Xcode 26; a Mac with older tools still gets the app, without Apple dictation.
+    Effect.catch((error) =>
+      input.optional === true
+        ? Effect.logWarning("[desktop-artifact] Left out Apple Speech dictation (needs Xcode 26).")
+        : Effect.fail(error),
+    ),
   );
 });
 
@@ -2961,10 +2972,18 @@ export function isDesktopPreviewVersion(version: string): boolean {
 }
 
 export function resolveDesktopWebAssetBrand(version: string): WebAssetBrand {
+  if (isProjectXVersion(version)) return "project-x";
   return resolveWebAssetBrandForChannel(resolveDesktopUpdateChannel(version));
 }
 
 export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIconAssets {
+  if (isProjectXVersion(version)) {
+    return {
+      macIconPng: "assets/project-x/project-x-macos-1024.png",
+      linuxIconPng: "assets/project-x/project-x-universal-1024.png",
+      windowsIconIco: "assets/project-x/project-x-windows.ico",
+    };
+  }
   if (resolveDesktopUpdateChannel(version) === "nightly") {
     return {
       macIconPng: BRAND_ASSET_PATHS.nightlyMacIconPng,
@@ -3118,7 +3137,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ...(platform === "mac" && resolveMacMenuBarInfoPlistStrings(version)
         ? [MAC_MENU_BAR_NAME_EXTRA_RESOURCE]
         : []),
+      ...(isProjectXVersion(version)
+        ? [{ from: "apps/desktop/prod-resources/LICENSE", to: "LICENSE" }]
+        : []),
     ],
+    ...(isProjectXVersion(version) ? { copyright: PROJECT_X_CREDIT } : {}),
   };
   const updateChannel = resolveDesktopUpdateChannel(version);
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
@@ -4266,6 +4289,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     verbose: options.verbose,
   });
   yield* stageAppleSpeech({
+    optional: isProjectXVersion(appVersion),
     repoRoot,
     stageResourcesDir,
     platform: options.platform,
@@ -4287,6 +4311,9 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   // electron-builder is filtering out stageResourcesDir directory in the AppImage for production
   const stageProdResourcesDir = path.join(stageAppDir, "apps/desktop/prod-resources");
   yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
+  if (isProjectXVersion(appVersion)) {
+    yield* fs.copyFile(path.join(repoRoot, "LICENSE"), path.join(stageProdResourcesDir, "LICENSE"));
+  }
   const macMenuBarInfoPlistStrings =
     options.platform === "mac" ? resolveMacMenuBarInfoPlistStrings(appVersion) : undefined;
   if (macMenuBarInfoPlistStrings) {
@@ -4401,7 +4428,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     },
   };
 
-  const stagePackageJsonString = yield* encodeJsonString(stagePackageJson);
+  const stagePackageJsonSource = yield* encodeJsonString(stagePackageJson);
+  const stagePackageJsonString = isProjectXVersion(appVersion)
+    ? projectXText(stagePackageJsonSource)
+    : stagePackageJsonSource;
   yield* fs.writeFileString(path.join(stageAppDir, "package.json"), `${stagePackageJsonString}\n`);
   const stageWorkspaceConfig = createStageWorkspaceConfig({
     platform: options.platform,

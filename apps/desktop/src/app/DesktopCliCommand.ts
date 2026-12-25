@@ -16,6 +16,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { pathSetup, readUserLoginShell } from "@t3tools/shared/shell";
+import { resolveUpcomputerLocalBuildIdentity } from "@t3tools/shared/upcomputerIdentity";
 
 import * as DesktopCliShim from "./DesktopCliShim.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -460,6 +461,8 @@ export const make = Effect.gen(function* () {
   const installOnFirstLaunch: DesktopCliCommand["Service"]["installOnFirstLaunch"] = Effect.gen(
     function* () {
       if (!environment.isPackaged || (yield* exists(firstLaunchMarker))) return;
+      // A local build runs beside the official app, whose `up` command it must not take.
+      if (resolveUpcomputerLocalBuildIdentity(environment.appVersion)) return;
       // Mark first so a failed or removed install is never retried behind the user's back.
       yield* fs.writeFileString(firstLaunchMarker, "");
       if (!freshInstall) {

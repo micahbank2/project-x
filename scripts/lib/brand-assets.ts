@@ -40,7 +40,7 @@ export const BRAND_ASSET_PATHS = {
   developmentWebIcon512Png: "assets/dev/upcomputer-blueprint-web-icon-512x512.png",
 } as const;
 
-export type WebAssetBrand = "development" | "nightly" | "production";
+export type WebAssetBrand = "development" | "nightly" | "production" | "project-x";
 
 export const WEB_ASSET_CHANNELS = ["latest", "nightly"] as const;
 
@@ -88,6 +88,14 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
     appleTouchIconPng: BRAND_ASSET_PATHS.productionWebAppleTouchIconPng,
     icon192Png: BRAND_ASSET_PATHS.productionWebIcon192Png,
     icon512Png: BRAND_ASSET_PATHS.productionWebIcon512Png,
+  },
+  "project-x": {
+    faviconIco: "assets/project-x/project-x-web-favicon.ico",
+    favicon16Png: "assets/project-x/project-x-web-favicon-16x16.png",
+    favicon32Png: "assets/project-x/project-x-web-favicon-32x32.png",
+    appleTouchIconPng: "assets/project-x/project-x-web-apple-touch-180.png",
+    icon192Png: "assets/project-x/project-x-web-icon-192x192.png",
+    icon512Png: "assets/project-x/project-x-web-icon-512x512.png",
   },
 } as const satisfies Record<WebAssetBrand, Record<keyof typeof WEB_ICON_TARGET_FILENAMES, string>>;
 

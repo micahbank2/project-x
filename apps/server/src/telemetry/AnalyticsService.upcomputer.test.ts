@@ -43,6 +43,7 @@ const runServer = <A, E>(
     readonly envEnabled?: boolean;
     readonly policy?: ManagedPolicyDocument;
     readonly hostEnv?: NodeJS.ProcessEnv;
+    readonly ownKey?: boolean;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -66,8 +67,8 @@ const runServer = <A, E>(
             ConfigProvider.layer(
               ConfigProvider.fromUnknown({
                 T3CODE_TELEMETRY_ENABLED: options.envEnabled ?? true,
-                T3CODE_POSTHOG_KEY: "phc_test_key",
-                T3CODE_POSTHOG_HOST: "http://localhost",
+                ...(options.ownKey === false ? {} : { T3CODE_TELEMETRY_KEY: "phc_test_key" }),
+                T3CODE_TELEMETRY_HOST: "http://localhost",
               }),
             ),
           ),
@@ -125,6 +126,32 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("telemetry prefer
         policy: POLICY_OFF,
       });
       assert.deepEqual(both.result, { enabled: false, lockedBy: "policy" });
+    }),
+  );
+
+  it.effect("Project X sends nothing to Up.computer's account, not even what a user sends", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* tempBaseDir;
+      const { result, sent } = yield* runServer(
+        baseDir,
+        (analytics) =>
+          Effect.gen(function* () {
+            const preference = yield* analytics.setUserEnabled(true);
+            const recorded = yield* analytics.record("test.recorded");
+            const sentNow = yield* analytics.sendNow("feedback", { text: "hello" });
+            const sentAnonymously = yield* analytics.sendNow("feedback", {}, { anonymous: true });
+            yield* analytics.flush;
+            return { preference, recorded, sentNow, sentAnonymously };
+          }),
+        { envEnabled: true, ownKey: false },
+      );
+      assert.deepEqual(result, {
+        preference: { enabled: false, lockedBy: "environment" },
+        recorded: false,
+        sentNow: false,
+        sentAnonymously: false,
+      });
+      assert.deepEqual(sent, []);
     }),
   );
 
