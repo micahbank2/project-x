@@ -1,3 +1,6 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a job's copy is made with real Git.
+import * as NodeChildProcess from "node:child_process";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -40,6 +43,7 @@ import {
 } from "@t3tools/tasks-contracts/v1";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -63,6 +67,8 @@ import * as ServerSettings from "../../../../apps/server/src/serverSettings.ts";
 import { ServerConfig } from "../../../../apps/server/src/config.ts";
 import { ProjectService } from "../../../../apps/server/src/project/ProjectService.ts";
 import { ManagedProjectFolders } from "../../../../apps/server/src/project/ManagedProjectFolders.ts";
+import { JobCopies } from "../jobCopies/JobCopies.ts";
+import { GitWorkflowService } from "../../../../apps/server/src/git/GitWorkflowService.ts";
 import { ThreadWorkspaceService } from "../../../../apps/server/src/project/ThreadWorkspaceService.ts";
 import * as SqlitePersistence from "../../../../apps/server/src/persistence/Sqlite.ts";
 import { CodexProviderCapabilities } from "../../../../apps/server/src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
@@ -531,6 +537,20 @@ function makeLayer(
       }),
     ),
     Layer.provideMerge(Layer.mock(ThreadWorkspaceService)({})),
+    // A job's copy needs Git's folders only; core's naming and submodules have their own tests.
+    Layer.provideMerge(
+      Layer.mock(GitWorkflowService)({
+        createWorktree: ({ cwd: root, refName }) =>
+          Effect.sync(() => {
+            const path = `${root}-${refName.replace("/", "-")}`;
+            NodeChildProcess.execFileSync("git", ["worktree", "add", path, refName], {
+              cwd: root,
+              stdio: "ignore",
+            });
+            return { worktree: { path, refName } };
+          }),
+      }),
+    ),
     Layer.provideMerge(Layer.succeed(ServerConfig, { baseDir: cwd } as never)),
     // A custom instance id runs only when it is configured.
     Layer.provideMerge(
@@ -928,6 +948,88 @@ it.live("a started run holds its task and ends when its final update releases it
       assert.strictEqual(updated.status, "Needs Review");
       assert.isNull(updated.assigneeAgentRunId);
     }),
+  ),
+);
+
+it.live("a run in a Git project works in its own copy until its work is added", () =>
+  runSlice(
+    "task-agent-v2-own-copy",
+    ({ repository, taskAgents, threads, runsOf, runWithStatus, started, cwd }) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem.pipe(Effect.provide(NodeServices.layer));
+        const root = `${cwd}/app`;
+        yield* fileSystem.makeDirectory(root);
+        yield* fileSystem.writeFileString(`${root}/page.txt`, "old");
+        for (const args of [
+          ["init"],
+          ["config", "user.email", "person@example.com"],
+          ["config", "user.name", "Person"],
+          ["add", "-A"],
+          ["commit", "-m", "First"],
+        ])
+          NodeChildProcess.execFileSync("git", args, { cwd: root, stdio: "ignore" });
+        const projectStore = yield* ProjectStore.ProjectStoreV2;
+        yield* projectStore.apply({
+          sequence: 1,
+          eventId: EventId.make("event:task-agents-v2-copy:project"),
+          aggregateKind: "project",
+          aggregateId: projectId,
+          occurredAt: timestamp,
+          commandId: null,
+          causationEventId: null,
+          correlationId: null,
+          metadata: {},
+          type: "project.created",
+          payload: {
+            projectId,
+            title: "Task agents",
+            workspaceRoot: root,
+            defaultModelSelection: null,
+            scripts: [],
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+        });
+        yield* repository.upsertAgent(agent);
+        const created = yield* repository.upsert({ ...task, description: `Edit it. ${HOLD}` });
+        yield* taskAgents.scheduleTaskChanged({ task: created, reason: "created" });
+        const run = yield* eventually(
+          "the run to start",
+          runsOf.pipe(Effect.map((runs) => Option.fromNullishOr(runs[0]))),
+        );
+        const turn = yield* eventually(
+          "the provider turn",
+          Ref.get(started).pipe(Effect.map((turns) => Option.fromNullishOr(turns[0]))),
+        );
+        const copy = (yield* threads.getThreadShell(run.threadId))?.worktreePath ?? "";
+        assert.notEqual(copy, root);
+        assert.include(turn.text, `You work in ${copy}`);
+
+        yield* fileSystem.writeFileString(`${copy}/page.txt`, "new");
+        const released = yield* callTaskTool(run.threadId, "task_update", {
+          id: task.id,
+          status: "To Verify",
+          assigneeAgentRunId: null,
+        });
+        assert.isFalse(released.isError, released.text);
+        yield* eventually("the run to complete", runWithStatus(run.id, "completed"));
+
+        const copies = yield* JobCopies;
+        yield* eventually(
+          "the work to wait for the person",
+          copies.waiting.pipe(Effect.map((ids) => Option.fromNullishOr(ids[0]))),
+        );
+        assert.equal(yield* fileSystem.readFileString(`${root}/page.txt`), "old");
+        assert.isTrue((yield* copies.add(task)).added);
+        assert.equal(yield* fileSystem.readFileString(`${root}/page.txt`), "new");
+        assert.deepEqual(yield* copies.waiting, []);
+        assert.isFalse(yield* fileSystem.exists(copy));
+
+        // The same chat goes on in a new copy at the same place.
+        const more = yield* taskAgents.messageRun({ id: run.id, text: "One more thing" });
+        assert.isTrue(more.ok);
+        assert.equal(yield* fileSystem.readFileString(`${copy}/page.txt`), "new");
+      }),
   ),
 );
 

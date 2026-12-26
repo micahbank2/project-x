@@ -32,6 +32,8 @@ import {
   ThreadManagementService,
   type RestartContinuationGate,
 } from "../../../../apps/server/src/extensionApi.ts";
+import { JobCopies, type JobCopy } from "../jobCopies/JobCopies.ts";
+import { jobCopySection } from "../jobCopies/jobCopyPrompt.ts";
 import { retryOperational } from "../retryOperational.ts";
 import { agentRunModes, broaderRunMode, type RunModes } from "./runModes.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
@@ -430,6 +432,7 @@ function prompt(input: {
   readonly trigger: RunTrigger | null;
   readonly events: ReadonlyArray<TaskEvent>;
   readonly previousRun: TaskAgentRun | null;
+  readonly copy: JobCopy | null;
 }): string {
   const { agent, task, runId, threadId, settings, globalPosition, trigger } = input;
   return `${agent.config.instructions.trim()}
@@ -455,7 +458,7 @@ Agent run identity:
 - agentId: ${agent.id}
 - agentRunId: ${runId}
 - threadId: ${threadId}
-${triggerSection(trigger)}
+${triggerSection(trigger)}${jobCopySection(input.copy)}
 Task system protocol:
 - Work only on the assigned task. The task above, its output and its recent events are current as of this run's start, so do not call task_get at the start. Call it only right before changing the task, when another run may have changed it since.
 ${claimLine(task, runId)}
@@ -526,6 +529,7 @@ const make = Effect.gen(function* () {
   const promptSettings = yield* TaskPromptSettingsStore;
   const threads = yield* ThreadManagementService;
   const projects = yield* ProjectStoreV2;
+  const jobCopies = yield* JobCopies;
   const crypto = yield* SecureRandom.SecureRandom;
   const recordFirstUse = yield* makeFirstUseRecorder;
   const recordRunFinished = yield* makeAgentRunFinishedRecorder(repository);
@@ -649,6 +653,13 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  /** Home offers a job's work from what its copy held when the run ended. */
+  const saveJobCopy = (taskId: Task["id"]) =>
+    repository.getById({ id: taskId }).pipe(
+      Effect.flatMap((task) => (Option.isSome(task) ? jobCopies.save(task.value) : Effect.void)),
+      Effect.ignore,
+    );
+
   const finalizeRun = (input: {
     readonly run: {
       readonly id: TaskAgentRunId;
@@ -704,6 +715,8 @@ const make = Effect.gen(function* () {
             ),
           );
         }
+        // Before the run ends, so whoever hears of the end finds its work.
+        yield* saveJobCopy(input.run.taskId);
         return yield* repository.finalizeAgentRun({
           id: input.run.id,
           finalizingStatus: input.finalizingStatus,
@@ -1234,8 +1247,9 @@ const make = Effect.gen(function* () {
         taskId: task.id,
         limit: RECENT_EVENTS_READ_LIMIT,
       });
-      // Task-agent threads run in the project root and stay out of thread
-      // lists; the task UI links to them.
+      const copy = yield* jobCopies.prepare(task);
+      // Task-agent threads run in the job's own copy, or in the project root when
+      // there is none, and stay out of thread lists; the task UI links to them.
       yield* threads.dispatch({
         type: "thread.create",
         createdBy: "agent",
@@ -1247,8 +1261,8 @@ const make = Effect.gen(function* () {
         modelSelection,
         runtimeMode,
         interactionMode,
-        branch: null,
-        worktreePath: null,
+        branch: copy?.branch ?? null,
+        worktreePath: copy?.path ?? null,
         sidebarHidden: true,
       });
       yield* threads.sendToThread({
@@ -1266,6 +1280,7 @@ const make = Effect.gen(function* () {
           trigger,
           events,
           previousRun: previousRun ?? null,
+          copy,
         }),
         attachments: [],
         modelSelection,
@@ -1564,16 +1579,24 @@ const make = Effect.gen(function* () {
               .pipe(Effect.orElseSucceed(() => Option.none<Task>())),
             () => task,
           );
+          // Its copy is removed once its work is in the project.
+          const ready =
+            thread.worktreePath === null
+              ? Effect.void
+              : jobCopies.prepare(task).pipe(Effect.asVoid);
           const sent = yield* Effect.exit(
-            sendTurn(
-              taskAgentRunMessageId(continuation.id),
-              `Task-agent run continued:
+            Effect.andThen(
+              ready,
+              sendTurn(
+                taskAgentRunMessageId(continuation.id),
+                `Task-agent run continued:
 This thread continues ended run ${run.id} (status "${run.status}") as a new run.
 - agentRunId: ${continuation.id}
 ${claimLine(startedTask, continuation.id)}
 Finish as before: release the task in your final task_update, or end with a fenced task_agent_result JSON block.
 
 ${message.text}`,
+              ),
             ),
           );
           if (sent._tag === "Failure") {

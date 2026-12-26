@@ -14,6 +14,7 @@ import type { EnvironmentTasks } from "./inbox";
 const LEFT_OUT = ["Done", "Cancelled", "Idea"];
 /** Pages read per computer. Past that Home shows what the first tasks need. */
 const MAX_PAGES = 5;
+const MAX_UNLISTED = 50;
 /** Workers write often; one read answers a burst. */
 const SETTLE_MS = 250;
 
@@ -69,6 +70,23 @@ class WorkerTasksFeed {
     for (const listener of this.listeners) listener();
   }
 
+  /** A worker can call a job done while its work is still only in its own copy of the project. */
+  private async finishedButNotAdded(listed: ReadonlyArray<Page["tasks"][number]>) {
+    const client = readTasksWebClient(this.environmentId);
+    const known = new Set(listed.map(({ id }) => id));
+    try {
+      const { taskIds } = await client.agents.copiesWaiting({});
+      const missing = taskIds.filter((id) => !known.has(id)).slice(0, MAX_UNLISTED);
+      const found = await Promise.all(missing.map((id) => client.tasks.get({ id })));
+      return found.flatMap((task) =>
+        task?.status.toLowerCase() === "done" ? [{ ...task, runCounts: [] }] : [],
+      );
+    } catch {
+      // An older computer has no copies to ask about.
+      return [];
+    }
+  }
+
   private async load() {
     const mine = ++this.turn;
     try {
@@ -85,7 +103,14 @@ class WorkerTasksFeed {
         cursor = result.nextCursor;
         if (cursor === null) break;
       }
-      if (mine === this.turn) this.put({ environmentId: this.environmentId, tasks });
+      const unadded = await this.finishedButNotAdded(tasks);
+      tasks.push(...unadded);
+      if (mine === this.turn)
+        this.put({
+          environmentId: this.environmentId,
+          tasks,
+          unadded: new Set(unadded.map(({ id }) => id)),
+        });
     } catch {
       if (mine === this.turn) this.put("failed");
     }

@@ -19,7 +19,8 @@ import {
 } from "@t3tools/contracts";
 import { readTasksWebAccess, readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { TriangleAlertIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { JobCopyState } from "@t3tools/tasks-contracts/v1";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ApprovalText } from "../components/chat/ApprovalText";
 import { AssistantMessageMarkdown } from "../components/chat/AssistantMessageMarkdown";
@@ -30,6 +31,7 @@ import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { explainApproval } from "./explainRequest";
 import { readOption, readOutput, whyHere, type Decision } from "./inbox";
+import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
 import { TitleEmoji } from "./TitleEmoji";
 import { formatAgo } from "./time";
 
@@ -603,10 +605,40 @@ function TaskDecision(
       props.onSettled(said);
     }, "Your answer didn't go through. Try again.");
 
+  const [copy, setCopy] = useState<JobCopyState | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the computer what the finished job changed
+  useEffect(() => {
+    if (!checking) return;
+    let current = true;
+    readTasksWebClient(environmentId)
+      .agents.copyLook({ taskId: task.id })
+      .then(
+        (state) => current && setCopy(state),
+        (cause: unknown) =>
+          current && setError(thrownMessage(cause, "Couldn't read what this job changed.")),
+      );
+    return () => {
+      current = false;
+    };
+  }, [checking, environmentId, task.id]);
+
   const finish = () =>
     void attempt(async () => {
+      const added =
+        copy?.type === "ready" ? await client.agents.copyAdd({ taskId: task.id }) : null;
+      if (added?.type === "clash") {
+        setCopy(added);
+        return;
+      }
+      if (added) setCopy({ type: "none", files: [], clashes: [], newer: null });
       await client.tasks.update({ id: task.id, status: "Done" });
-      props.onSettled("Marked as done.");
+      props.onSettled(
+        added === null
+          ? "Marked as done."
+          : added.added && !added.committed
+            ? "It's in your app now, next to your other unsaved changes."
+            : "It's in your app now.",
+      );
     }, "That didn't save. Try again.");
 
   return (
@@ -617,7 +649,9 @@ function TaskDecision(
       onOpenChat={openChat}
       ifYouWait={
         checking
-          ? "Nothing changes. The finished work waits for you."
+          ? copy !== null && copy.type !== "none"
+            ? "Your app stays as it is. The work waits in its own copy."
+            : "Nothing changes. The finished work waits for you."
           : decision.jobsWaiting > 0
             ? `${decision.jobsWaiting === 1 ? "1 job stays" : `${decision.jobsWaiting} jobs stay`} in line behind it.`
             : "This job stays where it is. Your other work keeps going."
@@ -637,12 +671,27 @@ function TaskDecision(
       ) : null}
       {checking ? (
         <>
-          <AnswerButton
-            label="Looks good, mark it done"
-            primary
-            disabled={disabled}
-            onClick={finish}
-          />
+          {copy?.type === "ready" ? <ChangedFiles files={copy.files} /> : null}
+          {copy?.type === "clash" ? (
+            <>
+              <Clash files={copy.clashes} />
+              <AnswerButton
+                label="Ask the worker to sort it out"
+                primary
+                disabled={disabled || !access.canMutateAgents}
+                onClick={() => reply(settleClash(copy), "The worker is sorting it out.")}
+              />
+            </>
+          ) : (
+            <AnswerButton
+              label={
+                copy?.type === "ready" ? "Looks good, add it to my app" : "Looks good, mark it done"
+              }
+              primary
+              disabled={disabled || copy === null}
+              onClick={finish}
+            />
+          )}
           <OwnAnswer
             label="Ask for a change"
             placeholder="What should be different?"

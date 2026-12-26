@@ -25,8 +25,12 @@ const task = (id: string, status: string, tags: ReadonlyArray<string>, minute = 
     audience: "agent",
     triggerChangedAt: new Date(Date.UTC(2026, 11, 25, 0, minute)).toISOString(),
   }) as unknown as Task;
-const order = (tasks: ReadonlyArray<Task>) =>
-  decisionsOf({ threads: [], projects: [], tasks: [{ environmentId, tasks }] });
+const order = (tasks: ReadonlyArray<Task>, unadded: ReadonlyArray<Task> = []) =>
+  decisionsOf({
+    threads: [],
+    projects: [],
+    tasks: [{ environmentId, tasks, unadded: new Set(unadded.map(({ id }) => id)) }],
+  });
 
 describe("Home's order", () => {
   it("puts what holds up the most first, then the longest wait, and finished work after", () => {
@@ -47,6 +51,12 @@ describe("Home's order", () => {
     ]);
     expect(whyHere(decisions[0]!).short).toBe("2 jobs waiting");
     expect(decisionGroup(decisions[3]!)).toBe("check");
+  });
+
+  it("keeps a done job until its work is in the project", () => {
+    const done = task("done", "Done", ["map"]);
+    expect(order([done])).toEqual([]);
+    expect(order([done], [done]).map((decision) => decision.kind)).toEqual(["check"]);
   });
 
   it("does not blame a job for a queue its worker is already moving", () => {

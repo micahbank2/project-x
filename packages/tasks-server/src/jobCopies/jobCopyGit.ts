@@ -1,0 +1,345 @@
+import type { JobCopyAddResult, JobCopyFile, JobCopyState } from "@t3tools/tasks-contracts/v1";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+
+export interface GitOutput {
+  readonly exitCode: number;
+  readonly stdout: string;
+}
+export type RunGit<E> = (
+  cwd: string,
+  args: ReadonlyArray<string>,
+  options?: { readonly env?: NodeJS.ProcessEnv; readonly allowFailure?: boolean },
+) => Effect.Effect<GitOutput, E>;
+
+/** All state is in the project's own refs, so it survives a restart and a removed copy. */
+const REFS = "refs/project-x/job";
+/** base: the project as the copy last matched it. tip: the job's work. offered: the project's
+ * state a clashing job was told to bring in. */
+/** Git refuses some characters in a name, and a task id may have them. */
+const encoded = (taskId: string) => Buffer.from(taskId, "utf8").toString("hex");
+const decoded = (name: string) => Buffer.from(name, "hex").toString("utf8");
+const jobRef = (taskId: string, name: "base" | "tip" | "offered") =>
+  `${REFS}/${encoded(taskId)}/${name}`;
+
+const NOTHING: JobCopyState = { type: "none", files: [], clashes: [], newer: null };
+const clashOf = (taskId: string, clashes: ReadonlyArray<string>): JobCopyState => ({
+  type: "clash",
+  files: [],
+  clashes,
+  newer: jobRef(taskId, "offered"),
+});
+const lines = (text: string) => text.split("\n").filter((line) => line !== "");
+
+export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: RunGit<E>) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+
+  const text = (cwd: string, args: ReadonlyArray<string>, env?: NodeJS.ProcessEnv) =>
+    run(cwd, args, env === undefined ? {} : { env }).pipe(
+      Effect.map(({ stdout }) => stdout.trim()),
+    );
+  /** The commit a name stands for, or null. */
+  const commitOf = (cwd: string, name: string) =>
+    run(cwd, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${name}^{commit}`], {
+      allowFailure: true,
+    }).pipe(Effect.map((result) => (result.exitCode === 0 ? result.stdout.trim() : null)));
+  const treeOf = (cwd: string, commit: string) => text(cwd, ["rev-parse", `${commit}^{tree}`]);
+
+  /** Commits need a name. The person's own is used when Git has one. */
+  const identity = Effect.fn("jobCopyGit.identity")(function* (cwd: string) {
+    const known = yield* run(cwd, ["config", "user.email"], { allowFailure: true });
+    if (known.exitCode === 0 && known.stdout.trim() !== "") return {};
+    const [name, email] = ["Project X", "project-x@localhost"];
+    return {
+      GIT_AUTHOR_NAME: name,
+      GIT_AUTHOR_EMAIL: email,
+      GIT_COMMITTER_NAME: name,
+      GIT_COMMITTER_EMAIL: email,
+    };
+  });
+  const commitTree = Effect.fn("jobCopyGit.commitTree")(function* (
+    cwd: string,
+    tree: string,
+    parent: string,
+    message: string,
+  ) {
+    return yield* text(
+      cwd,
+      ["commit-tree", tree, "-p", parent, "-m", message],
+      yield* identity(cwd),
+    );
+  });
+
+  /**
+   * The folder exactly as it is, unsaved and new files included, as a commit. It uses an index of
+   * its own, so what the person has staged stays as it was. HEAD itself when nothing differs.
+   */
+  const snapshot = Effect.fn("jobCopyGit.snapshot")(function* (cwd: string) {
+    const head = yield* text(cwd, ["rev-parse", "HEAD"]);
+    const index = path.resolve(cwd, yield* text(cwd, ["rev-parse", "--git-path", "index"]));
+    const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "project-x-job-" });
+    const own = path.join(folder, "index");
+    const env = { GIT_INDEX_FILE: own };
+    // The real index knows which files are unchanged, so Git need not read them all again.
+    if (yield* fileSystem.exists(index)) {
+      const written = Option.getOrNull((yield* fileSystem.stat(index)).mtime);
+      yield* fileSystem.copyFile(index, own);
+      // Git re-reads files changed in the second its index was written, and tells by this time.
+      // A copy with a new time would hide a same-length edit made in that second.
+      const second = written === null ? 0 : Math.floor(written.getTime() / 1000);
+      yield* fileSystem.utimes(own, second, second);
+    } else yield* run(cwd, ["read-tree", head], { env });
+    yield* run(cwd, ["add", "--all"], { env });
+    const tree = yield* text(cwd, ["write-tree"], env);
+    if (tree === (yield* treeOf(cwd, head))) return head;
+    return yield* commitTree(cwd, tree, head, "Unsaved work");
+  }, Effect.scoped);
+
+  const setRef = (cwd: string, ref: string, commit: string) =>
+    run(cwd, ["update-ref", ref, commit]).pipe(Effect.asVoid);
+  const dropRef = (cwd: string, ref: string) =>
+    run(cwd, ["update-ref", "-d", ref]).pipe(Effect.asVoid);
+
+  /** The folder's own commit, or null when it is no repository of its own with a first commit. */
+  const projectHead = Effect.fn("jobCopyGit.projectHead")(function* (root: string) {
+    if (!(yield* fileSystem.exists(root))) return null;
+    const top = yield* run(root, ["rev-parse", "--show-toplevel"], { allowFailure: true });
+    if (top.exitCode !== 0 || top.stdout.trim() === "") return null;
+    const [actual, wanted] = yield* Effect.all([
+      fileSystem.realPath(top.stdout.trim()),
+      fileSystem.realPath(root),
+    ]);
+    return actual === wanted ? yield* commitOf(root, "HEAD") : null;
+  });
+
+  const branchOf = (taskId: string) => {
+    const id = taskId.replace(/[^a-zA-Z0-9]/gu, "").slice(-12);
+    return `job/${id}`;
+  };
+  /** Where the job's branch is checked out, if its folder is still there. */
+  const copyPath = Effect.fn("jobCopyGit.copyPath")(function* (root: string, taskId: string) {
+    const listed = yield* text(root, ["worktree", "list", "--porcelain"]);
+    const branch = branchOf(taskId);
+    for (const block of listed.split("\n\n")) {
+      const folder = /^worktree (.+)$/mu.exec(block)?.[1];
+      if (folder === undefined) continue;
+      if (!(yield* fileSystem.exists(folder))) continue;
+      if (block.split("\n").includes(`branch refs/heads/${branch}`)) return folder;
+      // The worker may have switched to another branch, so its own Git folder says whose it is.
+      const marker = path.resolve(
+        folder,
+        yield* text(folder, ["rev-parse", "--git-path", "project-x-job"]),
+      );
+      const owner = yield* fileSystem.readFileString(marker).pipe(Effect.orElseSucceed(() => ""));
+      if (owner === branch) return folder;
+    }
+    return null;
+  });
+  const markCopy = Effect.fn("jobCopyGit.markCopy")(function* (folder: string, taskId: string) {
+    const marker = path.resolve(
+      folder,
+      yield* text(folder, ["rev-parse", "--git-path", "project-x-job"]),
+    );
+    yield* fileSystem.writeFileString(marker, branchOf(taskId));
+  });
+
+  /** Files such as .env are left out of Git, and a project often cannot run without them. */
+  const copyPrivateSettings = Effect.fn("jobCopyGit.copyPrivateSettings")(function* (
+    root: string,
+    folder: string,
+  ) {
+    const { stdout } = yield* run(root, [
+      "ls-files",
+      "--others",
+      "--ignored",
+      "--exclude-standard",
+      "--directory",
+      "-z",
+    ]);
+    for (const file of stdout.split("\0")) {
+      if (!/(?:^|\/)\.env(?:\.[\w.-]+)?$/u.test(file)) continue;
+      const target = path.join(folder, file);
+      yield* fileSystem.makeDirectory(path.dirname(target), { recursive: true });
+      yield* fileSystem.copyFile(path.join(root, file), target);
+    }
+  });
+
+  /** Points the job at the project as it is now, unless it holds work that is not added yet. */
+  const startingPoint = Effect.fn("jobCopyGit.startingPoint")(function* (
+    root: string,
+    taskId: string,
+  ) {
+    const [base, tip] = yield* Effect.all([
+      commitOf(root, jobRef(taskId, "base")),
+      commitOf(root, jobRef(taskId, "tip")),
+    ]);
+    if (base !== null && tip !== null && (yield* treeOf(root, base)) !== (yield* treeOf(root, tip)))
+      return tip;
+    const now = yield* snapshot(root);
+    yield* setRef(root, jobRef(taskId, "base"), now);
+    yield* setRef(root, jobRef(taskId, "tip"), now);
+    yield* dropRef(root, jobRef(taskId, "offered"));
+    return now;
+  });
+
+  /** Keeps what is in the copy now, whether or not the worker committed it. */
+  const save = Effect.fn("jobCopyGit.save")(function* (root: string, taskId: string) {
+    const folder = yield* copyPath(root, taskId);
+    if (folder !== null) yield* setRef(root, jobRef(taskId, "tip"), yield* snapshot(folder));
+    return folder;
+  });
+
+  const compare = Effect.fn("jobCopyGit.compare")(function* (root: string, taskId: string) {
+    const [firstBase, tip, offered] = yield* Effect.all([
+      commitOf(root, jobRef(taskId, "base")),
+      commitOf(root, jobRef(taskId, "tip")),
+      commitOf(root, jobRef(taskId, "offered")),
+    ]);
+    if (firstBase === null || tip === null) return null;
+    // A worker that brought the project's newer state in has already settled those places.
+    const settled =
+      offered !== null &&
+      (yield* run(root, ["merge-base", "--is-ancestor", offered, tip], { allowFailure: true }))
+        .exitCode === 0;
+    const base = settled ? offered : firstBase;
+    const ours = yield* snapshot(root);
+    const merged = yield* run(
+      root,
+      [
+        "merge-tree",
+        "--write-tree",
+        "--name-only",
+        "--no-messages",
+        `--merge-base=${base}`,
+        ours,
+        tip,
+      ],
+      { allowFailure: true },
+    );
+    const [tree, ...clashes] = lines(merged.stdout);
+    if (merged.exitCode === 1 && tree !== undefined)
+      return { ours, tip, tree: null, clashes: [...new Set(clashes)] };
+    if (merged.exitCode !== 0 || tree === undefined)
+      return yield* Effect.die(new Error("Git could not compare the job's copy with the project."));
+    return { ours, tip, tree, clashes: [] };
+  });
+
+  const filesBetween = Effect.fn("jobCopyGit.filesBetween")(function* (
+    root: string,
+    from: string,
+    to: string,
+  ) {
+    const { stdout } = yield* run(root, ["diff", "--numstat", "--no-renames", "-z", from, to]);
+    return stdout
+      .split("\0")
+      .filter((record) => record !== "")
+      .map((record): JobCopyFile => {
+        const [added, removed, ...rest] = record.split("\t");
+        const count = (value: string | undefined) =>
+          value === undefined || value === "-" ? null : Number(value);
+        return { path: rest.join("\t"), added: count(added), removed: count(removed) };
+      });
+  });
+
+  const look = Effect.fn("jobCopyGit.look")(function* (root: string, taskId: string) {
+    yield* save(root, taskId);
+    const compared = yield* compare(root, taskId);
+    if (compared === null) return NOTHING;
+    if (compared.tree === null) {
+      yield* setRef(root, jobRef(taskId, "offered"), compared.ours);
+      return clashOf(taskId, compared.clashes);
+    }
+    const files = yield* filesBetween(root, compared.ours, compared.tree);
+    if (files.length > 0)
+      return { type: "ready", files, clashes: [], newer: null } satisfies JobCopyState;
+    // The project already has all of it, so nothing waits any more.
+    yield* setRef(root, jobRef(taskId, "base"), compared.tip);
+    return NOTHING;
+  });
+
+  const add = Effect.fn("jobCopyGit.add")(function* (root: string, taskId: string, title: string) {
+    const folder = yield* save(root, taskId);
+    const compared = yield* compare(root, taskId);
+    const refuse = (state: JobCopyState): JobCopyAddResult => ({
+      ...state,
+      added: false,
+      committed: false,
+    });
+    if (compared === null) return refuse(NOTHING);
+    const { ours, tip, tree } = compared;
+    if (tree === null) {
+      yield* setRef(root, jobRef(taskId, "offered"), ours);
+      return refuse(clashOf(taskId, compared.clashes));
+    }
+    const files = yield* filesBetween(root, ours, tree);
+    const head = yield* text(root, ["rev-parse", "HEAD"]);
+    const committed = files.length > 0 && ours === head;
+    if (committed) {
+      const commit = yield* commitTree(root, tree, head, title);
+      yield* run(root, ["merge", "--ff-only", "--quiet", commit]);
+    } else if (files.length > 0) {
+      // The person has unsaved work, which is not ours to commit. Git checks the whole patch
+      // before it writes any of it.
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const temporary = yield* fileSystem.makeTempDirectoryScoped({ prefix: "project-x-job-" });
+          const patch = path.join(temporary, "work.patch");
+          yield* run(root, ["diff", "--binary", "--no-renames", `--output=${patch}`, ours, tree]);
+          yield* run(root, ["apply", "--whitespace=nowarn", patch]);
+        }),
+      );
+    }
+    yield* setRef(root, jobRef(taskId, "base"), tip);
+    yield* dropRef(root, jobRef(taskId, "offered"));
+    // Everything in it is saved in the tip. A job that goes on gets a new copy.
+    if (folder !== null)
+      yield* run(root, ["worktree", "remove", "--force", folder]).pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("Could not remove a finished job's copy", { taskId, cause }),
+        ),
+      );
+    return {
+      type: "none",
+      files,
+      clashes: [],
+      newer: null,
+      added: files.length > 0,
+      committed,
+    } satisfies JobCopyAddResult;
+  });
+
+  /** Jobs whose copy differs from the project as they last matched it. */
+  const waiting = Effect.fn("jobCopyGit.waiting")(function* (root: string) {
+    const listed = yield* run(root, ["for-each-ref", "--format=%(refname) %(tree)", `${REFS}/`], {
+      allowFailure: true,
+    });
+    if (listed.exitCode !== 0) return [];
+    const trees = new Map<string, Map<string, string>>();
+    for (const line of lines(listed.stdout)) {
+      const [ref = "", tree = ""] = line.split(" ");
+      const [taskId = "", name = ""] = ref.slice(REFS.length + 1).split("/");
+      const known = trees.get(taskId) ?? new Map<string, string>();
+      trees.set(taskId, known.set(name, tree));
+    }
+    return [...trees].flatMap(([taskId, refs]) =>
+      refs.has("tip") && refs.get("tip") !== refs.get("base") ? [decoded(taskId)] : [],
+    );
+  });
+
+  return {
+    projectHead,
+    branchOf,
+    copyPath,
+    markCopy,
+    copyPrivateSettings,
+    startingPoint,
+    commitOf,
+    save,
+    look,
+    add,
+    waiting,
+  };
+});

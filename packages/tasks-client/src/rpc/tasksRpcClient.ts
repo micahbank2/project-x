@@ -113,6 +113,9 @@ export interface TasksWebRpcClient {
     readonly searchRuns: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.searchRuns>;
     readonly stopRun: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.stopRun>;
     readonly messageRun: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.messageRun>;
+    readonly copiesWaiting: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copiesWaiting>;
+    readonly copyLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copyLook>;
+    readonly copyAdd: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copyAdd>;
   };
   readonly automations: {
     readonly upsert: RpcUnaryMethod<typeof TASK_AUTOMATIONS_RPC_METHODS.upsert>;
@@ -399,6 +402,17 @@ export function createTasksWebRpcClient(
         request("agents.stopRun", "canMutateTasks", TASK_AGENTS_RPC_METHODS.stopRun, input),
       messageRun: (input) =>
         request("agents.messageRun", "canMutateTasks", TASK_AGENTS_RPC_METHODS.messageRun, input),
+      copiesWaiting: (input) =>
+        request(
+          "agents.copiesWaiting",
+          "canReadTasks",
+          TASK_AGENTS_RPC_METHODS.copiesWaiting,
+          input,
+        ),
+      copyLook: (input) =>
+        request("agents.copyLook", "canMutateTasks", TASK_AGENTS_RPC_METHODS.copyLook, input),
+      copyAdd: (input) =>
+        request("agents.copyAdd", "canMutateTasks", TASK_AGENTS_RPC_METHODS.copyAdd, input),
     },
     automations: {
       upsert: (input) =>

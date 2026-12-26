@@ -1,0 +1,165 @@
+import {
+  type JobCopyAddResult,
+  type JobCopyState,
+  type Task,
+  TaskError,
+  TaskId,
+} from "@t3tools/tasks-contracts/v1";
+import type { VcsError } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Semaphore from "effect/Semaphore";
+
+import {
+  GitWorkflowService,
+  ProjectStoreV2,
+  VcsProcess,
+} from "../../../../apps/server/src/extensionApi.ts";
+import { makeJobCopyGit, type RunGit } from "./jobCopyGit.ts";
+
+export interface JobCopy {
+  readonly path: string;
+  readonly branch: string;
+  /** The project's own folder, which the worker must leave alone. */
+  readonly projectRoot: string;
+}
+
+type JobTask = Pick<Task, "id" | "projectId" | "title">;
+
+export interface JobCopiesShape {
+  /** The job's own copy, made when it has none. Null when the project cannot have copies. */
+  readonly prepare: (task: JobTask) => Effect.Effect<JobCopy | null, TaskError>;
+  /** Keeps the copy's work when a run ends. */
+  readonly save: (task: JobTask) => Effect.Effect<void>;
+  readonly look: (task: JobTask) => Effect.Effect<JobCopyState, TaskError>;
+  readonly add: (task: JobTask) => Effect.Effect<JobCopyAddResult, TaskError>;
+  readonly waiting: Effect.Effect<ReadonlyArray<TaskId>>;
+}
+
+const NONE = { type: "none", files: [], clashes: [], newer: null } as const;
+
+/** Every job works in a copy of its project. Without this service jobs share the project's folder. */
+export class JobCopies extends Context.Reference<JobCopiesShape>("project-x/JobCopies", {
+  defaultValue: () => ({
+    prepare: () => Effect.succeed(null),
+    save: () => Effect.void,
+    look: () => Effect.succeed(NONE),
+    add: () => Effect.succeed({ ...NONE, added: false, committed: false }),
+    waiting: Effect.succeed([]),
+  }),
+}) {}
+
+const GIT_TIMEOUT_MS = 5 * 60_000;
+const GIT_OUTPUT_LIMIT = 20_000_000;
+
+const make = Effect.gen(function* () {
+  const projects = yield* ProjectStoreV2;
+  const workflow = yield* GitWorkflowService;
+  const vcs = yield* VcsProcess;
+
+  const run: RunGit<VcsError> = (cwd, args, options) =>
+    vcs.run({
+      operation: "JobCopies.git",
+      command: "git",
+      args,
+      cwd,
+      ...(options?.env === undefined ? {} : { env: options.env }),
+      ...(options?.allowFailure ? { allowNonZeroExit: true } : {}),
+      timeoutMs: GIT_TIMEOUT_MS,
+      maxOutputBytes: GIT_OUTPUT_LIMIT,
+    });
+  const git = yield* makeJobCopyGit(run);
+
+  // Two jobs added at once would each compare with a project the other is changing.
+  const locks = new Map<string, Semaphore.Semaphore>();
+  const oneAtATime = <A, E, R>(root: string, effect: Effect.Effect<A, E, R>) => {
+    let lock = locks.get(root);
+    if (lock === undefined) {
+      lock = Semaphore.makeUnsafe(1);
+      locks.set(root, lock);
+    }
+    return lock.withPermits(1)(effect);
+  };
+
+  const rootOf = Effect.fn("JobCopies.rootOf")(function* (task: JobTask) {
+    const project = yield* projects.getShell(task.projectId);
+    if (Option.isNone(project)) return null;
+    const root = project.value.workspaceRoot;
+    return (yield* git.projectHead(root)) === null ? null : root;
+  });
+
+  /** Runs in the task's project, or gives `otherwise` when that project has no copies. */
+  const inProject = <A, E>(
+    task: JobTask,
+    otherwise: A,
+    failed: string,
+    work: (root: string) => Effect.Effect<A, E>,
+  ) =>
+    rootOf(task).pipe(
+      Effect.flatMap((root) =>
+        root === null ? Effect.succeed(otherwise) : oneAtATime(root, work(root)),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning(failed, { taskId: task.id, cause: Cause.pretty(cause) }).pipe(
+          Effect.andThen(Effect.fail(new TaskError({ message: failed }))),
+        ),
+      ),
+    );
+
+  const prepare = (task: JobTask) =>
+    inProject(
+      task,
+      null,
+      "Couldn't make a separate copy of the project for this job",
+      Effect.fn("JobCopies.prepare")(function* (root) {
+        const branch = git.branchOf(task.id);
+        const known = yield* git.copyPath(root, task.id);
+        if (known !== null) return { path: known, branch, projectRoot: root };
+        const start = yield* git.startingPoint(root, task.id);
+        // A removed folder can leave its registration, which would keep the branch taken.
+        yield* run(root, ["worktree", "prune"]);
+        yield* run(root, ["branch", "--force", "--no-track", branch, start]);
+        const { worktree } = yield* workflow.createWorktree({
+          cwd: root,
+          refName: branch,
+          path: null,
+        });
+        yield* git.markCopy(worktree.path, task.id);
+        yield* git.copyPrivateSettings(root, worktree.path);
+        return { path: worktree.path, branch, projectRoot: root };
+      }),
+    );
+
+  return {
+    prepare,
+    save: (task) =>
+      inProject(task, undefined, "Couldn't save a job's copy", (root) =>
+        git.save(root, task.id).pipe(Effect.asVoid),
+      ).pipe(Effect.ignore),
+    look: (task) =>
+      inProject(task, NONE, "Couldn't read this job's copy of the project. Try again.", (root) =>
+        git.look(root, task.id),
+      ),
+    add: (task) =>
+      inProject(
+        task,
+        { ...NONE, added: false, committed: false },
+        "Nothing was added, and your project is as it was. Try again.",
+        (root) => git.add(root, task.id, task.title),
+      ),
+    waiting: Effect.gen(function* () {
+      const shells = yield* projects.listShells();
+      const found = yield* Effect.forEach(
+        new Set(shells.map((project) => project.workspaceRoot)),
+        (root) => git.waiting(root).pipe(Effect.catchCause(() => Effect.succeed([]))),
+        { concurrency: 4 },
+      );
+      return found.flat().map((id) => TaskId.make(id));
+    }).pipe(Effect.catchCause(() => Effect.succeed([]))),
+  } satisfies JobCopiesShape;
+});
+
+export const JobCopiesLive = Layer.effect(JobCopies, make);

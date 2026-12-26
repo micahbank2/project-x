@@ -55,6 +55,7 @@ import {
   TaskScheduleUpdateInput,
   TaskScheduleWriteResult,
 } from "./schedule.ts";
+import { JobCopyAddResult, JobCopyInput, JobCopyState, JobCopyWaitingResult } from "./jobCopies.ts";
 import {
   TaskResponse,
   TaskAppendEventInput,
@@ -175,6 +176,10 @@ export const TASK_AGENTS_RPC_METHODS = {
   stopRun: `${TASK_AGENTS_RPC_NAMESPACE}.stopRun`,
   /** Sends a message into a run's thread, as the agent_run_message tool does. */
   messageRun: `${TASK_AGENTS_RPC_NAMESPACE}.messageRun`,
+  /** Tasks whose own copy of the project holds work the project does not have. */
+  copiesWaiting: `${TASK_AGENTS_RPC_NAMESPACE}.copiesWaiting`,
+  copyLook: `${TASK_AGENTS_RPC_NAMESPACE}.copyLook`,
+  copyAdd: `${TASK_AGENTS_RPC_NAMESPACE}.copyAdd`,
 } as const;
 
 export const TASK_AUTOMATIONS_RPC_METHODS = {
@@ -460,6 +465,22 @@ export const TaskAgentsMessageRunRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.messageR
   error: TaskError,
 });
 
+export const TaskAgentsCopiesWaitingRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.copiesWaiting, {
+  payload: {},
+  success: JobCopyWaitingResult,
+  error: TaskError,
+});
+export const TaskAgentsCopyLookRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.copyLook, {
+  payload: JobCopyInput,
+  success: JobCopyState,
+  error: TaskError,
+});
+export const TaskAgentsCopyAddRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.copyAdd, {
+  payload: JobCopyInput,
+  success: JobCopyAddResult,
+  error: TaskError,
+});
+
 export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsUpsertRpc,
   TaskAgentsSearchRpc,
@@ -467,6 +488,9 @@ export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsSearchRunsRpc,
   TaskAgentsStopRunRpc,
   TaskAgentsMessageRunRpc,
+  TaskAgentsCopiesWaitingRpc,
+  TaskAgentsCopyLookRpc,
+  TaskAgentsCopyAddRpc,
 );
 
 export const TaskAutomationsUpsertRpc = Rpc.make(TASK_AUTOMATIONS_RPC_METHODS.upsert, {

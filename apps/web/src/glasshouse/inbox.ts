@@ -41,6 +41,8 @@ export type DecisionGroup = "first" | "check" | "later";
 export interface EnvironmentTasks {
   readonly environmentId: EnvironmentId;
   readonly tasks: ReadonlyArray<TaskListItem>;
+  /** Done jobs whose work the project does not have yet. */
+  readonly unadded: ReadonlySet<TaskListItem["id"]>;
 }
 
 const status = (task: Pick<TaskListItem, "status">) => task.status.trim().toLowerCase();
@@ -136,9 +138,9 @@ export function decisionsOf(input: {
       },
     ];
   });
-  const tasks = input.tasks.flatMap(({ environmentId, tasks: all }) =>
+  const tasks = input.tasks.flatMap(({ environmentId, tasks: all, unadded }) =>
     all.flatMap((task): ReadonlyArray<Decision> => {
-      const kind = TASK_KINDS[status(task)];
+      const kind = unadded.has(task.id) ? "check" : TASK_KINDS[status(task)];
       if (kind === undefined || task.archivedAt !== null || task.audience === "person") return [];
       return [
         {

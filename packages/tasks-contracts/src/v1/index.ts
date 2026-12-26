@@ -2,6 +2,7 @@ export * from "./agents.ts";
 export * from "./artifacts.ts";
 export * from "./bots.ts";
 export * from "./automations.ts";
+export * from "./jobCopies.ts";
 export * from "./prompts.ts";
 export * from "./rpc.ts";
 export * from "./schedule.ts";

@@ -39,6 +39,7 @@ import {
   normalizeAutomationTemplate,
 } from "../automations/automationWrites.ts";
 import { BotService } from "../bots/BotService.ts";
+import { JobCopies } from "../jobCopies/JobCopies.ts";
 import { InboxProject } from "../inbox/InboxProject.ts";
 import { InstructionUpdatesService } from "../instructionUpdates/InstructionUpdatesService.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
@@ -67,6 +68,13 @@ function asTaskRpc<A, E, R>(effect: Effect.Effect<A, E, R>) {
     ),
   );
 }
+
+const jobTask = Effect.fn("jobTask")(function* (id: TaskId) {
+  const repository = yield* TaskRepository;
+  const task = yield* repository.getById({ id });
+  if (Option.isNone(task)) return yield* taskError("This job no longer exists.");
+  return task.value;
+});
 
 export const TASKS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
   id: "tasks-rpc-v1",
@@ -425,6 +433,10 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     [TASK_AGENTS_RPC_METHODS.searchRuns]: read,
     [TASK_AGENTS_RPC_METHODS.stopRun]: operate,
     [TASK_AGENTS_RPC_METHODS.messageRun]: operate,
+    [TASK_AGENTS_RPC_METHODS.copiesWaiting]: read,
+    // Looking saves the copy's latest work first.
+    [TASK_AGENTS_RPC_METHODS.copyLook]: operate,
+    [TASK_AGENTS_RPC_METHODS.copyAdd]: operate,
   },
   handlers: () =>
     TaskAgentsRpcGroup.toLayer(
@@ -509,6 +521,32 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
               const result = yield* taskAgents.messageRun({ id: input.runId, text: input.text });
               if (!result.ok) return yield* taskError(result.error);
               return { run: result.run, continued: result.continued };
+            }),
+          ),
+        [TASK_AGENTS_RPC_METHODS.copiesWaiting]: () =>
+          JobCopies.pipe(
+            Effect.flatMap((copies) => copies.waiting),
+            Effect.map((taskIds) => ({ taskIds })),
+          ),
+        [TASK_AGENTS_RPC_METHODS.copyLook]: (input) =>
+          asTaskRpc(
+            Effect.gen(function* () {
+              const copies = yield* JobCopies;
+              return yield* copies.look(yield* jobTask(input.taskId));
+            }),
+          ),
+        [TASK_AGENTS_RPC_METHODS.copyAdd]: (input) =>
+          asTaskRpc(
+            Effect.gen(function* () {
+              const repository = yield* TaskRepository;
+              const copies = yield* JobCopies;
+              const task = yield* jobTask(input.taskId);
+              const runs = yield* repository.searchAgentRuns({ taskId: task.id, limit: 50 });
+              if (runs.some((run) => run.completedAt === null))
+                return yield* taskError(
+                  "A worker is still busy with this job. Add it when the worker is done.",
+                );
+              return yield* copies.add(task);
             }),
           ),
       }),
