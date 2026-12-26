@@ -10,7 +10,7 @@ import {
   whyHere,
   type EnvironmentTasks,
 } from "./inbox";
-import { titleEmoji } from "./titleEmoji";
+import { titleEmoji } from "./emojiForTitle";
 
 type Task = EnvironmentTasks["tasks"][number];
 const environmentId = "env" as EnvironmentId;

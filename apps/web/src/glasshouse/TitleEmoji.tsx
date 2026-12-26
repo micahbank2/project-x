@@ -1,5 +1,5 @@
 import { cn } from "../lib/utils";
-import { titleEmoji } from "./titleEmoji";
+import { titleEmoji } from "./emojiForTitle";
 
 /** The emoji for a name, sized by its box like a project icon. The name beside it says the rest. */
 export function TitleEmoji(props: {

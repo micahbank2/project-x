@@ -1,4 +1,4 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- only checks that the committed icons exist.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- only looks at committed files.
 import * as NodeFS from "node:fs";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -94,4 +94,12 @@ it("leaves every other build alone", () => {
     "0.0.44-nightly.20261225.1",
   ])
     assert.deepEqual(projectXBrandPlugins(version), []);
+});
+
+it("has no code files that a Mac takes for the same file", () => {
+  // Macs ignore capitals, and an import leaves out the ending: ./Card finds card.ts before Card.tsx.
+  const names = NodeFS.readdirSync(new URL("../apps/web/src/glasshouse", import.meta.url)).map(
+    (name) => name.replace(/\.tsx?$/, "").toLowerCase(),
+  );
+  assert.lengthOf(names, new Set(names).size);
 });
