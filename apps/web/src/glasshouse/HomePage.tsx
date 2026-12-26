@@ -107,8 +107,10 @@ export function HomePage() {
     top === undefined
       ? ""
       : top.jobsWaiting > 0
-        ? `Start with the first one. It frees up ${top.jobsWaiting === 1 ? "1 job" : `${top.jobsWaiting} jobs`}.`
-        : "The most pressing one is on top.";
+        ? `${count === 1 ? "Answering it" : "Start with the first one. It"} frees up ${top.jobsWaiting === 1 ? "1 job" : `${top.jobsWaiting} jobs`}.`
+        : count === 1
+          ? ""
+          : "The most pressing one is on top.";
 
   return (
     <SidebarInset role="main" className="h-dvh min-h-0 overflow-hidden overscroll-y-none">

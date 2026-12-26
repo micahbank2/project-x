@@ -7,6 +7,7 @@
 
 /** Two or more words that mean something else together. */
 const PHRASES: ReadonlyArray<readonly [string, string]> = [
+  ["no project", "💬"],
   ["sign in", "🔑"],
   ["sign up", "📝"],
   ["log in", "🔑"],
@@ -34,8 +35,9 @@ const PHRASES: ReadonlyArray<readonly [string, string]> = [
   ["side bar", "🧭"],
 ];
 
-/** What a name is about. */
+/** What a name is about. Emojis drawn in black or dark gray are left out: they vanish on a dark screen. */
 const TOPICS: Readonly<Record<string, string>> = {
+  "👋": "hello hi hey greeting welcome",
   "🐕": "dog puppy",
   "🐈": "cat kitten",
   "🐾": "pet animal vet",
@@ -84,7 +86,7 @@ const TOPICS: Readonly<Record<string, string>> = {
   "✍️": "blog write writing article essay",
   "📰": "news newsletter media press",
   "📚": "book library reading study learn course",
-  "🎓": "school class student college teacher",
+  "🏫": "school class student college teacher",
   "🧠": "brain memory knowledge",
   "🔬": "research science lab experiment",
   "🧪": "test testing",
@@ -121,7 +123,7 @@ const TOPICS: Readonly<Record<string, string>> = {
   "📣": "marketing ad campaign promote launch announcement",
   "🤝": "client customer partner deal crm meeting",
   "💼": "work job business career office",
-  "📄": "resume document pdf contract paper",
+  "📄": "resume document pdf contract paper file txt",
   "📊": "chart report dashboard analytics metric stats data spreadsheet",
   "📋": "form survey list checklist table",
   "✅": "task todo",
@@ -141,7 +143,7 @@ const TOPICS: Readonly<Record<string, string>> = {
   "🌐": "website site web browser page internet",
   "🗄️": "database sql backup storage migration",
   "☁️": "cloud server deploy hosting",
-  "🔌": "api webhook connector",
+  "📡": "api webhook connector",
   "🤖": "bot agent ai robot automation claude",
   "🏭": "factory pipeline workflow",
   "💻": "code computer laptop desktop mac terminal",
@@ -175,7 +177,7 @@ const ACTIONS: Readonly<Record<string, string>> = {
   "🧹": "remove delete drop prune",
   "🔧": "fix resolve patch debug",
   "✨": "improve polish redesign refresh better beautiful",
-  "➕": "add create new",
+  "🐣": "add create new make",
   "🧱": "build implement scaffold",
   "♻️": "refactor rewrite reorganize simplify",
   "👀": "check inspect audit look verify",
@@ -184,7 +186,6 @@ const ACTIONS: Readonly<Record<string, string>> = {
   "❓": "why how what question explain",
   "⏭️": "skip",
   "🚫": "cancel block stop disable",
-  "👋": "hello hi hey",
 };
 
 const NEUTRAL = ["📁", "🗂️", "📦", "🧩", "🎈", "🪁", "🧱", "🪴"] as const;
@@ -223,6 +224,8 @@ function firstMatch(words: ReadonlyArray<string>, table: ReadonlyMap<string, str
 
 /** Words so common in software names that a more telling one should win. */
 const WEAK_TOPICS = new Set([
+  "file",
+  "txt",
   "page",
   "app",
   "site",

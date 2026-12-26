@@ -80,6 +80,8 @@ describe("readOutput", () => {
 describe("titleEmoji", () => {
   it.each([
     ["Dog walks", "🐕"],
+    ["Create hello.txt greeting file", "👋"],
+    ["No project", "💬"],
     ["Fix the login page", "🔑"],
     ["When do people pay?", "💳"],
     ["finance-command-center", "🎛️"],
