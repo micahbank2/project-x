@@ -995,9 +995,37 @@ function fileRisksIn(detail: string, deletes: boolean): Set<RiskKind> {
   return kinds;
 }
 
+/** The agent sent the change itself, so the card says which of making, changing or replacing it is. */
+function explainFileChange(
+  change: NonNullable<ThreadPendingApproval["fileChange"]>,
+  detail: string,
+): RequestExplanation {
+  const name = named(change.path.split(/[\\/]/u).at(-1) ?? change.path);
+  const texts = change.parts.flatMap((part) => [part.before, part.after]);
+  const kinds = fileRisksIn(`${change.path}\n${detail}`, false);
+  if (change.operation === "replace") kinds.add("overwrites");
+  const says = {
+    create: `Make a new file called ${name}.`,
+    edit: `Change ${change.parts.length === 1 && !change.parts[0]!.everywhere ? "one part" : "some parts"} of the file ${name}.`,
+    replace: `Replace everything in the file ${name}.`,
+  }[change.operation];
+  return {
+    steps: [says],
+    risks: [
+      ...([change.path, detail, ...texts].some(hasHiddenCharacters) ? [HIDDEN_CHARACTERS] : []),
+      ...inOrder(kinds, new Set<RiskKind>(["overwrites", "secrets"])),
+    ],
+    understood: false,
+    showRaw: true,
+  };
+}
+
 /** What the card says about an approval. It never needs the network. */
 export function explainApproval(
-  approval: Pick<ThreadPendingApproval, "requestKind" | "detail" | "appName" | "pushHooks">,
+  approval: Pick<
+    ThreadPendingApproval,
+    "requestKind" | "detail" | "appName" | "pushHooks" | "fileChange"
+  >,
 ): RequestExplanation {
   const detail = approval.detail ?? "";
   const words = riskWordsIn(detail);
@@ -1022,6 +1050,7 @@ export function explainApproval(
       return explainShell(command, network);
     }
     case "file-change": {
+      if (approval.fileChange) return explainFileChange(approval.fileChange, detail);
       // Some agents send only the file names, also when they move or delete them.
       const deletes = /^(?:delete|remove)\b/imu.test(detail);
       return {

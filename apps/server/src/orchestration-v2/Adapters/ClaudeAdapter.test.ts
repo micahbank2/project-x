@@ -1654,6 +1654,43 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("a file approval carries what goes into the file, and says when it replaces one", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: "approval-required" } });
+      yield* h.startTurn("Write files.");
+      const existing = NodePath.join(import.meta.dirname, "ClaudeAdapter.ts");
+      const missing = NodePath.join(import.meta.dirname, "not-there.txt");
+      const cases = [
+        ["Write", { file_path: missing, content: "hi" }, "create", { before: "", after: "hi" }],
+        ["Write", { file_path: existing, content: "" }, "replace", { before: "", after: "" }],
+        [
+          "Edit",
+          { file_path: existing, old_string: "a", new_string: "b", replace_all: true },
+          "edit",
+          { before: "a", after: "b", everywhere: true },
+        ],
+      ] as const;
+      for (const [index, [toolName, toolInput, operation, part]] of cases.entries()) {
+        const decision = yield* h.claude
+          .requestToolPermission({ toolName, toolInput, toolUseID: `tool-file-${index}` })
+          .pipe(Effect.forkScoped);
+        const request = yield* h.harness.awaitRequest(
+          (r) => r.nativeRequestRef?.nativeId === `tool-file-${index}`,
+        );
+        const approval = yield* h.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.type === "approval_request" && e.turnItem.requestId === request.id,
+        );
+        assert.deepEqual(
+          approval.turnItem.type === "approval_request" ? approval.turnItem.fileChange : undefined,
+          { path: toolInput.file_path, operation, parts: [part], cut: false },
+        );
+        yield* h.runtime.respondToRuntimeRequest({ requestId: request.id, decision: "accept" });
+        yield* Fiber.join(decision);
+      }
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect(
     "handles full-access safety checks, AskUserQuestion, ExitPlanMode, and SDK resume dialog",
     () =>

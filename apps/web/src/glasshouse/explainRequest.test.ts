@@ -142,6 +142,23 @@ describe("a command that cannot be explained for certain is never softened", () 
 });
 
 describe("requests that are not commands keep their text in view", () => {
+  it("says whether a file is made, changed or replaced, and warns only when it replaces", () => {
+    const change = (operation: "create" | "edit" | "replace", path = "/a/hello.txt") =>
+      explainApproval({
+        requestKind: "file-change",
+        fileChange: { path, operation, parts: [{ before: "", after: "hi" }], cut: false },
+      });
+    expect(change("create")).toMatchObject({
+      steps: ["Make a new file called “hello.txt”."],
+      risks: [],
+    });
+    expect(change("edit").steps).toEqual(["Change one part of the file “hello.txt”."]);
+    expect(change("replace").risks).toEqual(["Replaces what is already there."]);
+    expect(change("create", "/a/.env").risks).toEqual([
+      "Touches a file that can hold passwords or keys.",
+    ]);
+  });
+
   it("warns about files with passwords, settings and deletes", () => {
     const change = (detail: string) => explainApproval({ requestKind: "file-change", detail });
     expect(change("src/post.ts").risks).toEqual([]);

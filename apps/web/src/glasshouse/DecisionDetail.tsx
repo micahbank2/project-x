@@ -344,7 +344,9 @@ function ApprovalDecision(
       {approval.reason ? (
         <p className="text-muted-foreground">The agent says: {approval.reason}</p>
       ) : null}
-      {approval.detail ? (
+      {approval.fileChange ? (
+        <FileChangePreview change={approval.fileChange} />
+      ) : approval.detail ? (
         <div className="flex flex-col gap-2">
           {explained.showRaw ? null : (
             <Button
@@ -382,6 +384,49 @@ function ApprovalDecision(
         ))}
       </div>
     </Frame>
+  );
+}
+
+/** The words that go into a file and come out of it, before the person says yes. */
+function FileChangePreview(props: {
+  readonly change: NonNullable<ThreadPendingApproval["fileChange"]>;
+}) {
+  const { change } = props;
+  const whole = change.operation !== "edit";
+  return (
+    <div className="flex flex-col gap-3">
+      {change.parts.map((part, index) => (
+        // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
+        <div key={index} className="flex flex-col gap-3">
+          {part.before ? <FileText label="Comes out" text={part.before} /> : null}
+          {part.after ? (
+            <FileText label={whole ? "What the file will say" : "Goes in"} text={part.after} />
+          ) : change.cut ? null : (
+            <p className="text-muted-foreground">
+              {whole ? "The file will be empty." : "Nothing goes in its place."}
+            </p>
+          )}
+          {part.everywhere ? (
+            <p className="text-muted-foreground">Everywhere it appears in the file.</p>
+          ) : null}
+        </div>
+      ))}
+      {change.cut ? (
+        <p className="text-warning-foreground">This is long, so only the start of it is here.</p>
+      ) : null}
+      <p className="text-xs text-muted-foreground wrap-anywhere">Where it is: {change.path}</p>
+    </div>
+  );
+}
+
+function FileText(props: { readonly label: string; readonly text: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs text-muted-foreground">{props.label}</p>
+      <div className="max-h-60 overflow-auto rounded-lg border border-border bg-code p-3 font-mono text-xs">
+        <ApprovalText text={props.text} label={props.label} />
+      </div>
+    </div>
   );
 }
 

@@ -153,6 +153,7 @@ import {
   type ProviderApprovalFullAccessOverride,
   ProviderMcpSignInError,
   type ProviderApprovalOption,
+  type ProviderApprovalFileChange,
   type ProviderApprovalPushHooks,
   type ProviderInstanceId,
   type ProviderRuntimeModeLimitReason,
@@ -212,6 +213,7 @@ import {
   planClaudeSkillDispatch,
   type ClaudeSkillTarget,
 } from "../../provider/Drivers/ClaudeSkillDispatch.ts";
+import { claudeProposedFileChange } from "./ClaudeProposedFileChange.ts";
 import {
   claudeLaunchArgDirectories,
   claudeLaunchArgParseOptions,
@@ -10822,6 +10824,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly prompt?: string;
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
+          readonly fileChange?: ProviderApprovalFileChange | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
           readonly presentation?: ReturnType<typeof claudeApprovalPresentation>;
 
@@ -10916,6 +10919,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
                   ...(input.appName === undefined ? {} : { appName: input.appName }),
                   ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
+                  ...(input.fileChange === undefined ? {} : { fileChange: input.fileChange }),
                   ...(input.options === undefined ? {} : { options: input.options }),
                   ...input.presentation,
                 }
@@ -14937,12 +14941,18 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             callbackOptions.description ??
             callbackOptions.decisionReason ??
             summarizeClaudeToolRequest(toolName, nativeToolInput);
+          // Unreadable counts as existing: the card then warns about replacing, never hides it.
+          const fileExists =
+            requestKind === "file-change" && typeof toolInput.file_path === "string"
+              ? yield* fileSystem.exists(toolInput.file_path).pipe(Effect.orElseSucceed(() => true))
+              : false;
           const artifacts = yield* buildApprovalRequestArtifacts({
             context,
             nativeItemId: nativeRequestId,
             nativeRequestId,
             requestKind,
             prompt,
+            fileChange: claudeProposedFileChange(toolName, toolInput, fileExists),
             presentation: claudeApprovalPresentation({
               permissionMode: context.queryPolicy.permissionMode,
               prompt,

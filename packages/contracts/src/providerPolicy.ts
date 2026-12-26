@@ -90,6 +90,22 @@ export const ProviderApprovalPushHooks = Schema.Struct({
 });
 export type ProviderApprovalPushHooks = typeof ProviderApprovalPushHooks.Type;
 
+/** What an approval for a file is about to write, so the person sees it before saying yes. */
+export const ProviderApprovalFileChange = Schema.Struct({
+  path: Schema.String,
+  operation: Schema.Literals(["create", "edit", "replace"]),
+  parts: Schema.Array(
+    Schema.Struct({
+      before: Schema.String,
+      after: Schema.String,
+      everywhere: Schema.optional(Schema.Boolean),
+    }),
+  ),
+  /** Set when the text was too long to keep in full. */
+  cut: Schema.Boolean,
+});
+export type ProviderApprovalFileChange = typeof ProviderApprovalFileChange.Type;
+
 export const ProviderUserInputAnswers = Schema.Record(Schema.String, Schema.Unknown);
 export type ProviderUserInputAnswers = typeof ProviderUserInputAnswers.Type;
 
