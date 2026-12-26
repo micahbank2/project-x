@@ -14,6 +14,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { DecisionDetail } from "./DecisionDetail";
 import { decisionGroup, decisionsOf, whyHere, type Decision, type DecisionGroup } from "./inbox";
 import { type Notice, NoticeBar } from "./NoticeBar";
+import { PanelEdge, usePanelWidth } from "./PanelEdge";
 import { projectKey } from "./ProjectPicker";
 import { PutOnline, useOnlineProjects } from "./PutOnline";
 import { SetUpLead } from "./SetUpLead";
@@ -73,6 +74,7 @@ export function HomePage() {
     typeof linked === "string" ? linked : null,
   );
   const [settled, settle] = useJustSettled();
+  const listWidth = usePanelWidth("home.list");
   const [notice, setNotice] = useState<Notice | null>(null);
   // On a narrow window the question covers the list once a row is opened.
   const [opened, setOpened] = useState(typeof linked === "string");
@@ -132,8 +134,9 @@ export function HomePage() {
       <div className="flex min-h-0 flex-1">
         <nav
           aria-label="Decisions"
+          style={listWidth.style}
           className={cn(
-            "min-h-0 w-full overflow-y-auto border-border px-2 pb-6 md:w-2/5 md:max-w-lg md:min-w-80 md:border-e",
+            "min-h-0 w-full overflow-y-auto border-border px-2 pb-6 md:w-[var(--panel-width,clamp(20rem,40%,32rem))] md:min-w-60 md:border-e",
             opened && "hidden md:block",
           )}
         >
@@ -175,6 +178,13 @@ export function HomePage() {
             </p>
           ) : null}
         </nav>
+        <PanelEdge
+          panel={listWidth}
+          of="previous"
+          min={240}
+          rest={360}
+          className="hidden md:block"
+        />
         <section
           aria-live="polite"
           className={cn(

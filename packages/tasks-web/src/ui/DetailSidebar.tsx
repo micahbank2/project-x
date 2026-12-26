@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
 
+import { PanelEdge, usePanelWidth } from "../../../../apps/web/src/glasshouse/PanelEdge.tsx";
 import { cn } from "../../../../apps/web/src/lib/utils.ts";
 
 /** Max time a collapsed section waits for async child readiness before sliding open anyway. */
@@ -20,16 +21,26 @@ export function DetailColumn({
   readonly children: ReactNode;
   readonly stacked?: boolean | undefined;
 }) {
+  const width = usePanelWidth("details");
+  if (stacked) return <aside className="min-w-0 text-foreground">{children}</aside>;
   return (
-    <aside
-      className={
-        stacked
-          ? "min-w-0 text-foreground"
-          : "min-h-0 w-[380px] shrink-0 overflow-y-auto border-l border-border pl-3 text-foreground"
-      }
-    >
-      {children}
-    </aside>
+    <>
+      {/* The negative margin takes back the row's second gap, so the edge sits on the hairline. */}
+      <PanelEdge
+        panel={width}
+        of="next"
+        label="Resize the details"
+        min={260}
+        rest={320}
+        className="-mr-5"
+      />
+      <aside
+        style={width.style}
+        className="min-h-0 w-[var(--panel-width,380px)] min-w-65 overflow-y-auto border-l border-border pl-3 text-foreground"
+      >
+        {children}
+      </aside>
+    </>
   );
 }
 

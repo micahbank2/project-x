@@ -21,6 +21,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { boardOf, doneToday, type JobCard } from "./factory";
 import { decisionsOf, whyHere, type Decision } from "./inbox";
 import { OpenJob } from "./OpenJob";
+import { PanelEdge, usePanelWidth } from "./PanelEdge";
 import { HeaderProjectSelect, isRealProject, projectKey } from "./ProjectPicker";
 import { isLead, LeadForm } from "./SetUpLead";
 import { formatAgo } from "./time";
@@ -130,6 +131,8 @@ function ProjectFactory(props: {
   const [switching, setSwitching] = useState(false);
   // On a narrow window the lead and the board take turns.
   const [talking, setTalking] = useState(false);
+  const leadWidth = usePanelWidth("factory.lead");
+  const jobWidth = usePanelWidth("factory.job");
   const [error, setError] = useState<string | null>(null);
 
   const board = boardOf({
@@ -215,9 +218,12 @@ function ProjectFactory(props: {
     >
       <aside
         aria-label="Lead"
+        style={leadWidth.style}
         className={cn(
-          "min-h-0 w-full flex-col border-border xl:flex xl:w-1/3 xl:min-w-80 xl:shrink-0 xl:border-e",
-          opened === null ? "xl:max-w-96" : "xl:max-w-80 2xl:max-w-96",
+          "min-h-0 w-full flex-col border-border xl:flex xl:min-w-70 xl:border-e",
+          opened === null
+            ? "xl:w-[var(--panel-width,24rem)]"
+            : "xl:w-[var(--panel-width,20rem)] 2xl:w-[var(--panel-width,24rem)]",
           talking ? "flex" : "hidden",
         )}
       >
@@ -227,9 +233,17 @@ function ProjectFactory(props: {
           <NoLead project={project} />
         ) : null}
       </aside>
+      <PanelEdge
+        panel={leadWidth}
+        of="previous"
+        label="Resize the lead's chat"
+        min={280}
+        rest={240}
+        className="hidden xl:block"
+      />
       <div
         className={cn(
-          "@container/board min-h-0 min-w-0 flex-1 overflow-auto px-4 pt-3 pb-10",
+          "@container/board min-h-0 min-w-0 flex-1 lg:min-w-60 overflow-auto px-4 pt-3 pb-10",
           opened !== null && "hidden lg:block",
           talking && "hidden xl:block",
         )}
@@ -294,8 +308,19 @@ function ProjectFactory(props: {
         <DoneToday tasks={done} now={now} opened={opened} onOpen={toggle} />
       </div>
       {opened === null ? null : (
+        <PanelEdge
+          panel={jobWidth}
+          of="next"
+          label="Resize the job"
+          min={320}
+          rest={240}
+          className="hidden lg:block"
+        />
+      )}
+      {opened === null ? null : (
         <OpenJob
           key={opened}
+          style={jobWidth.style}
           project={project}
           chatId={lead?.threadId ?? NO_CHAT}
           taskId={openedTask}

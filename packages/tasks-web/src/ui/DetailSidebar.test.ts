@@ -1,6 +1,6 @@
 import * as NodeAssert from "node:assert/strict";
 import * as NodeFS from "node:fs";
-import { act, createElement, type ReactElement } from "react";
+import { act, createElement } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, test, vi } from "vite-plus/test";
 
@@ -13,11 +13,15 @@ import {
 // Any background utility, in any state: `bg-x`, `hover:bg-x`, `dark:!bg-x`.
 const BACKGROUND_CLASS = /(?:^|[\s:!])bg-/;
 
-test("the detail column has no background of its own and uses the regular tokens", () => {
-  const column = DetailColumn({ children: null }) as ReactElement<{ className: string }>;
-  const className = column.props.className;
+test("the detail column has no background of its own and uses the regular tokens", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let renderer: ReactTestRenderer | null = null;
+  await act(async () => {
+    // oxlint-disable-next-line react/no-children-prop -- a .ts test without JSX; the column's props require children.
+    renderer = create(createElement(DetailColumn, { children: null }));
+  });
+  const className: string = renderer!.root.findByType("aside").props.className;
 
-  NodeAssert.equal(column.type, "aside");
   NodeAssert.doesNotMatch(className, BACKGROUND_CLASS);
   NodeAssert.doesNotMatch(className, /sidebar/);
   NodeAssert.match(className, /\bborder-l border-border\b/);

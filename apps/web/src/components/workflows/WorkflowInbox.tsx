@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
+import { PanelEdge, usePanelWidth } from "../../glasshouse/PanelEdge";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -922,6 +923,7 @@ export function WorkflowInbox({
   // Before LegendList loads, a scroll can move the rendered rows without moving the DOM scroller.
   const listLoaded = useRef(false);
   const scrolledTo = useRef<string | null>(null);
+  const listWidth = usePanelWidth("workflows.list");
   const listHidden = !wide && reading && (selected !== null || namedMissing || shownTab !== null);
   const scrollToPick = () => {
     const key = current?.key ?? null;
@@ -1124,7 +1126,8 @@ export function WorkflowInbox({
           aria-label={allRuns ? gt`Workflow runs` : gt`Questions waiting on you`}
           // An attribute, not a class: focus returns to the list once it is no longer hidden.
           hidden={listHidden}
-          className="flex min-h-0 w-full flex-col border-r md:w-[42%] md:max-w-[620px] md:min-w-[340px]"
+          style={listWidth.style}
+          className="flex min-h-0 w-full flex-col border-r md:w-[var(--panel-width,clamp(340px,42%,620px))] md:min-w-60"
         >
           <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-2 py-1.5">
             <div className="relative min-w-36 flex-1">
@@ -1316,6 +1319,13 @@ export function WorkflowInbox({
             ) : null}
           </footer>
         </section>
+        <PanelEdge
+          panel={listWidth}
+          of="previous"
+          min={240}
+          rest={360}
+          className="hidden md:block"
+        />
         <section
           ref={detailSection}
           aria-label={allRuns ? gt`The picked run` : gt`The picked question`}

@@ -4,7 +4,7 @@ import type { ThreadId } from "@t3tools/contracts";
 import { TaskTabPanel } from "@t3tools/tasks-web/taskTab";
 import { useNavigate } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { buildThreadRouteParams } from "../threadRoutes";
@@ -25,6 +25,7 @@ export function OpenJob(props: {
   readonly title: string;
   readonly decision: Decision | null;
   readonly onClose: () => void;
+  readonly style: CSSProperties | undefined;
 }) {
   const { project, taskId, decision } = props;
   const { environmentId } = project;
@@ -46,7 +47,8 @@ export function OpenJob(props: {
   return (
     <aside
       aria-label={props.title}
-      className="flex min-h-0 w-full shrink-0 flex-col border-border lg:w-104 lg:border-s 2xl:w-lg"
+      style={props.style}
+      className="flex min-h-0 w-full flex-col border-border lg:w-[var(--panel-width,26rem)] lg:max-w-[calc(100%-240px)] lg:min-w-80 lg:shrink-0 lg:border-s xl:max-w-[calc(100%-520px)] 2xl:w-[var(--panel-width,32rem)]"
     >
       <div className="flex h-12 shrink-0 items-center gap-1 ps-4 pe-2 text-sm">
         <p className="min-w-0 flex-1 truncate font-medium">

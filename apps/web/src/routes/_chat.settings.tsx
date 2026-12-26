@@ -8,6 +8,7 @@ import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
+import { PanelEdge, usePanelWidth } from "../glasshouse/PanelEdge";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
   SettingsScopeProvider,
@@ -154,11 +155,19 @@ function SettingsContentLayout() {
       ? environment?.environmentId
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
+  const navWidth = usePanelWidth("settings.nav");
 
   return (
     <AppRouteModal label={gt`Settings`}>
       <div className="relative flex min-h-0 flex-1">
-        <SettingsSidebarNav pathname={navPathname} />
+        <SettingsSidebarNav pathname={navPathname} style={navWidth.style} />
+        <PanelEdge
+          panel={navWidth}
+          of="previous"
+          min={180}
+          rest={360}
+          className="hidden md:block"
+        />
         <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
             <SettingsBreadcrumb pathname={pathname} />
