@@ -48,6 +48,7 @@ function TasksEntryPanel(
     readonly entry: TasksPanelEntry;
     /** The panel is this task's own tab, opened from Tasks. */
     readonly tabTaskKey?: string;
+    readonly fileWindows?: boolean;
   },
 ) {
   const [selectedTaskKey, setSelectedTaskKey] = useState<string | undefined>(undefined);
@@ -91,6 +92,7 @@ function TasksEntryPanel(
         onSelectedTaskKeyChange={() => undefined}
         onOpenInPlanner={openInPlanner}
         taskTabs="task"
+        fileWindows={props.fileWindows === true}
       />
     );
   }
@@ -136,7 +138,11 @@ export function WorkerTasksPanel(props: ExperimentalWebRightPanelSurfaceProps) {
 
 /** One task as a side-panel tab of its own: its details, as Tasks shows them. */
 export function TaskTabPanel(
-  props: ExperimentalWebRightPanelSurfaceProps & { readonly instanceId: string },
+  props: ExperimentalWebRightPanelSurfaceProps & {
+    readonly instanceId: string;
+    /** Set where no chat panel shows: a file link then opens a window. */
+    readonly fileWindows?: boolean;
+  },
 ) {
   return <TasksEntryPanel {...props} entry="worker-tasks" tabTaskKey={props.instanceId} />;
 }
@@ -203,6 +209,7 @@ function TablePanel(props: {
    * its tasks. "task": the panel is one task's tab.
    */
   readonly taskTabs?: "list" | "task";
+  readonly fileWindows?: boolean;
 }) {
   const navigate = useNavigate();
   const panelRef = props.filePanelRef;
@@ -250,7 +257,7 @@ function TablePanel(props: {
         {...(props.taskTabs === "task" ? { onTaskTabTitle: rememberTitle } : {})}
         layout="panel"
         floatingControls={props.floatingControls === true}
-        filePanelRef={props.filePanelRef}
+        {...(props.fileWindows ? {} : { filePanelRef: props.filePanelRef })}
         projects={data.projects}
         tasks={pages.tasks}
         statuses={pages.statuses}

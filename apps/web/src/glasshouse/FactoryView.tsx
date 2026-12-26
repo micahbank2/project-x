@@ -1,8 +1,9 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { ThreadId } from "@t3tools/contracts";
 import type { Bot } from "@t3tools/tasks-contracts/v1";
 import { BotAvatar, useBotSectionLists, useBotStatus } from "@t3tools/tasks-web/botData";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { CheckIcon, MaximizeIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import * as Schema from "effect/Schema";
@@ -19,6 +20,7 @@ import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { boardOf, doneToday, type JobCard } from "./factory";
 import { decisionsOf, whyHere, type Decision } from "./inbox";
+import { OpenJob } from "./OpenJob";
 import { HeaderProjectSelect, isRealProject, projectKey } from "./ProjectPicker";
 import { isLead, LeadForm } from "./SetUpLead";
 import { formatAgo } from "./time";
@@ -29,12 +31,15 @@ import { useWorkerTasks } from "./useWorkerTasks";
 
 const PROJECT_KEY = "project-x.factory.project";
 const DONE_SHOWN = 3;
+/** The job panel wants a chat to belong to, and a project without a lead has none to give. */
+const NO_CHAT = ThreadId.make("factory");
 
 /** One project's work, live: its lead on the left, every job by where it stands on the right. */
 export function FactoryView({ viewSwitch }: { readonly viewSwitch: ReactNode }) {
   const projects = useProjects().filter(isRealProject);
   const lists = useBotSectionLists([...new Set(projects.map((project) => project.environmentId))]);
   const [stored, setStored] = useLocalStorage(PROJECT_KEY, "", Schema.String);
+  const [, openJob] = useOpenJob();
   const leadOf = (project: EnvironmentProject) =>
     lists
       .find(({ environmentId }) => environmentId === project.environmentId)
@@ -60,10 +65,39 @@ export function FactoryView({ viewSwitch }: { readonly viewSwitch: ReactNode }) 
         (list) => list.environmentId === project.environmentId && list.loaded,
       )}
       viewSwitch={viewSwitch}
-      picker={<HeaderProjectSelect projects={projects} project={project} onPick={setStored} />}
+      picker={
+        <HeaderProjectSelect
+          projects={projects}
+          project={project}
+          onPick={(key) => {
+            setStored(key);
+            openJob(null);
+          }}
+        />
+      }
     />
   );
 }
+
+/** The open card, kept in the address so that coming back from a chat finds it open. */
+function useOpenJob(): [string | null, (job: string | null) => void] {
+  const navigate = useNavigate();
+  const job = useLocation({
+    select: (location) => (location.search as { readonly job?: unknown }).job,
+  });
+  return [
+    typeof job === "string" ? job : null,
+    (next) =>
+      void navigate({
+        to: "/tasks",
+        search: next === null ? {} : { job: next },
+        replace: true,
+      } as never),
+  ];
+}
+
+const jobOf = (decision: Decision): string =>
+  decision.source === "task" ? decision.task.id : decision.key;
 
 function Frame(props: { readonly header: ReactNode; readonly children: ReactNode }) {
   return (
@@ -109,6 +143,13 @@ function ProjectFactory(props: {
   const done = doneToday(facts.done, here?.unadded ?? new Set(), now);
   const paused = facts.paused === true;
 
+  const [opened, openJob] = useOpenJob();
+  const decision = board.needsYou.find((entry) => jobOf(entry) === opened) ?? null;
+  const task = [...(here?.tasks ?? []), ...facts.done].find(({ id }) => id === opened);
+  // A question asked in a chat has no job behind it.
+  const openedTask = opened === null || opened.startsWith("chat:") ? null : opened;
+  const toggle = (job: string) => openJob(job === opened ? null : job);
+
   const switchPause = async () => {
     setSwitching(true);
     setError(null);
@@ -145,7 +186,10 @@ function ProjectFactory(props: {
             size="sm"
             variant="outline"
             className="shrink-0 xl:hidden"
-            onClick={() => setTalking(!talking)}
+            onClick={() => {
+              setTalking(!talking);
+              openJob(null);
+            }}
           >
             {talking ? "See the work" : "Talk to the lead"}
           </Button>
@@ -172,7 +216,8 @@ function ProjectFactory(props: {
       <aside
         aria-label="Lead"
         className={cn(
-          "min-h-0 w-full flex-col border-border xl:flex xl:w-1/3 xl:max-w-96 xl:min-w-80 xl:border-e",
+          "min-h-0 w-full flex-col border-border xl:flex xl:w-1/3 xl:min-w-80 xl:shrink-0 xl:border-e",
+          opened === null ? "xl:max-w-96" : "xl:max-w-80 2xl:max-w-96",
           talking ? "flex" : "hidden",
         )}
       >
@@ -184,7 +229,8 @@ function ProjectFactory(props: {
       </aside>
       <div
         className={cn(
-          "min-h-0 min-w-0 flex-1 overflow-auto px-4 pt-3 pb-10",
+          "@container/board min-h-0 min-w-0 flex-1 overflow-auto px-4 pt-3 pb-10",
+          opened !== null && "hidden lg:block",
           talking && "hidden xl:block",
         )}
       >
@@ -193,40 +239,50 @@ function ProjectFactory(props: {
             {error ?? "Some of the work didn't load, so this may be out of date."}
           </p>
         ) : null}
-        <div className="grid min-w-2xl grid-cols-4 gap-3">
+        <div className="grid gap-3 @2xl/board:grid-cols-4">
           <Column title="Queued" count={board.queued.length}>
             {board.queued.map((card) => (
-              <JobTile
+              <Tile
                 key={card.task.id}
-                project={project}
-                card={card}
+                title={card.task.title}
                 line={queuedLine(card, paused)}
+                open={card.task.id === opened}
+                onOpen={() => toggle(card.task.id)}
               />
             ))}
           </Column>
           <Column title="Building" count={board.building.length}>
             {board.building.map((card) => (
-              <JobTile
+              <Tile
                 key={card.task.id}
-                project={project}
-                card={card}
+                title={card.task.title}
                 line={busyLine(card, now)}
+                open={card.task.id === opened}
+                onOpen={() => toggle(card.task.id)}
               />
             ))}
           </Column>
           <Column title="Checking" count={board.checking.length}>
             {board.checking.map((card) => (
-              <JobTile
+              <Tile
                 key={card.task.id}
-                project={project}
-                card={card}
+                title={card.task.title}
                 line={busyLine(card, now)}
+                open={card.task.id === opened}
+                onOpen={() => toggle(card.task.id)}
               />
             ))}
           </Column>
-          <Column title="Needs you" count={board.needsYou.length}>
-            {board.needsYou.map((decision) => (
-              <DecisionTile key={decision.key} decision={decision} />
+          <Column title="Needs you" count={board.needsYou.length} first>
+            {board.needsYou.map((entry) => (
+              <Tile
+                key={entry.key}
+                waiting
+                title={entry.title}
+                line={whyHere(entry).short}
+                open={jobOf(entry) === opened}
+                onOpen={() => toggle(jobOf(entry))}
+              />
             ))}
           </Column>
         </div>
@@ -235,8 +291,19 @@ function ProjectFactory(props: {
             {jobs.loading ? "Checking your workers…" : "This project's jobs aren't available now."}
           </p>
         ) : null}
-        <DoneToday tasks={done} now={now} />
+        <DoneToday tasks={done} now={now} opened={opened} onOpen={toggle} />
       </div>
+      {opened === null ? null : (
+        <OpenJob
+          key={opened}
+          project={project}
+          chatId={lead?.threadId ?? NO_CHAT}
+          taskId={openedTask}
+          title={decision?.title ?? task?.title ?? "Job"}
+          decision={decision}
+          onClose={() => openJob(null)}
+        />
+      )}
     </Frame>
   );
 }
@@ -257,10 +324,19 @@ function busyLine(card: JobCard, now: number): string {
 function Column(props: {
   readonly title: string;
   readonly count: number;
+  /** On top where the columns stack. */
+  readonly first?: boolean;
   readonly children: ReactNode;
 }) {
   return (
-    <section aria-label={props.title} className="min-w-0">
+    <section
+      aria-label={props.title}
+      className={cn(
+        "min-w-0 @2xl/board:order-none @2xl/board:block",
+        props.first && "order-first",
+        props.count === 0 && "hidden",
+      )}
+    >
       <div className="flex h-8 items-center justify-between px-1 text-sm text-muted-foreground">
         <h2>{props.title}</h2>
         <span className="tabular-nums">{props.count}</span>
@@ -274,17 +350,20 @@ function Tile(props: {
   readonly title: string;
   readonly line: string;
   readonly waiting?: boolean;
+  readonly open: boolean;
   readonly onOpen: () => void;
 }) {
   return (
     <button
       type="button"
+      aria-expanded={props.open}
       onClick={props.onOpen}
       className={cn(
         "flex w-full cursor-pointer gap-2 rounded-xl border px-3 py-2.5 text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         props.waiting
           ? "border-warning/30 bg-warning-surface"
           : "border-border bg-card hover:bg-sidebar-row-hover",
+        props.open && (props.waiting ? "border-warning" : "border-foreground/40"),
       )}
     >
       <TitleEmoji title={props.title} className="size-5" />
@@ -303,40 +382,12 @@ function Tile(props: {
   );
 }
 
-function JobTile(props: {
-  readonly project: EnvironmentProject;
-  readonly card: JobCard;
-  readonly line: string;
+function DoneToday(props: {
+  readonly tasks: ReturnType<typeof doneToday>;
+  readonly now: number;
+  readonly opened: string | null;
+  readonly onOpen: (job: string) => void;
 }) {
-  const navigate = useNavigate();
-  const { task } = props.card;
-  return (
-    <Tile
-      title={task.title}
-      line={props.line}
-      onOpen={() =>
-        void navigate({
-          to: "/tasks",
-          search: { task: `${props.project.environmentId}:${task.id}` },
-        } as never)
-      }
-    />
-  );
-}
-
-function DecisionTile({ decision }: { readonly decision: Decision }) {
-  const navigate = useNavigate();
-  return (
-    <Tile
-      waiting
-      title={decision.title}
-      line={whyHere(decision).short}
-      onOpen={() => void navigate({ to: "/home", search: { decision: decision.key } } as never)}
-    />
-  );
-}
-
-function DoneToday(props: { readonly tasks: ReturnType<typeof doneToday>; readonly now: number }) {
   const [all, setAll] = useState(false);
   const { tasks } = props;
   if (tasks.length === 0) return null;
@@ -349,13 +400,23 @@ function DoneToday(props: { readonly tasks: ReturnType<typeof doneToday>; readon
       </div>
       <ul>
         {shown.map((task) => (
-          <li key={task.id} className="flex min-h-10 items-center gap-2 px-1 text-sm">
-            <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
-            <TitleEmoji title={task.title} className="size-5" />
-            <span className="min-w-0 flex-1 truncate">{task.title}</span>
-            <span className="shrink-0 text-muted-foreground tabular-nums">
-              {formatAgo(task.triggerChangedAt, props.now)}
-            </span>
+          <li key={task.id}>
+            <button
+              type="button"
+              aria-expanded={task.id === props.opened}
+              onClick={() => props.onOpen(task.id)}
+              className={cn(
+                "flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-1 text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                task.id === props.opened ? "bg-sidebar-row-selected" : "hover:bg-sidebar-row-hover",
+              )}
+            >
+              <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
+              <TitleEmoji title={task.title} className="size-5" />
+              <span className="min-w-0 flex-1 truncate">{task.title}</span>
+              <span className="shrink-0 text-muted-foreground tabular-nums">
+                {formatAgo(task.triggerChangedAt, props.now)}
+              </span>
+            </button>
           </li>
         ))}
       </ul>

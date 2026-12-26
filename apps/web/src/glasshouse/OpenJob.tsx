@@ -1,0 +1,134 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import type { ThreadId } from "@t3tools/contracts";
+import { TaskTabPanel } from "@t3tools/tasks-web/taskTab";
+import { useNavigate } from "@tanstack/react-router";
+import { XIcon } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "../components/ui/button";
+import { buildThreadRouteParams } from "../threadRoutes";
+import { DecisionDetail } from "./DecisionDetail";
+import type { Decision } from "./inbox";
+import { type Notice, NoticeBar } from "./NoticeBar";
+import { projectKey } from "./ProjectPicker";
+import { bringBack, putAside, tomorrowMorning } from "./putAside";
+import { PutOnline } from "./PutOnline";
+
+/** The job a card stands for, beside the board: what it needs from the person, or its details. */
+export function OpenJob(props: {
+  readonly project: EnvironmentProject;
+  /** The project's lead, or any chat of the project. */
+  readonly chatId: ThreadId;
+  /** Null for a question asked in a chat. */
+  readonly taskId: string | null;
+  readonly title: string;
+  readonly decision: Decision | null;
+  readonly onClose: () => void;
+}) {
+  const { project, taskId, decision } = props;
+  const { environmentId } = project;
+  const navigate = useNavigate();
+  const [details, setDetails] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  // An answer takes a moment to reach the board, so the answered question is not asked again.
+  const [settled, setSettled] = useState<string | null>(null);
+  const [online, setOnline] = useState(false);
+  const asking = decision !== null && decision.marker !== settled ? decision : null;
+  const showsDetails = taskId !== null && (details || asking === null);
+
+  const done = (answered: Decision, next: Notice) => {
+    setSettled(answered.marker);
+    setNotice(next);
+    setDetails(false);
+  };
+
+  return (
+    <aside
+      aria-label={props.title}
+      className="flex min-h-0 w-full shrink-0 flex-col border-border lg:w-104 lg:border-s 2xl:w-lg"
+    >
+      <div className="flex h-12 shrink-0 items-center gap-1 ps-4 pe-2 text-sm">
+        <p className="min-w-0 flex-1 truncate font-medium">
+          {showsDetails ? "Job details" : asking ? "Needs you" : props.title}
+        </p>
+        {asking !== null && taskId !== null ? (
+          <Button size="sm" variant="ghost-muted" onClick={() => setDetails(!details)}>
+            {details ? "Back" : "Details"}
+          </Button>
+        ) : null}
+        <Button
+          size="icon-sm"
+          variant="ghost-muted"
+          aria-label="Close"
+          title="Close"
+          onClick={props.onClose}
+        >
+          <XIcon />
+        </Button>
+      </div>
+      {notice ? (
+        <div className="px-4 pb-3">
+          <NoticeBar
+            notice={notice}
+            onOnline={() => setOnline(true)}
+            onUndo={(key) => {
+              bringBack(key);
+              setSettled(null);
+              setNotice(null);
+            }}
+          />
+        </div>
+      ) : null}
+      {online ? (
+        <PutOnline
+          projects={[project]}
+          start={projectKey(project)}
+          onClose={() => setOnline(false)}
+        />
+      ) : null}
+      {showsDetails ? (
+        <TaskTabPanel
+          environmentId={environmentId}
+          threadId={props.chatId}
+          projectId={project.id}
+          instanceId={`${environmentId}:${taskId}`}
+          fileWindows
+        />
+      ) : asking ? (
+        <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto px-2 pb-8">
+          <DecisionDetail
+            key={`${asking.key}@${asking.marker}`}
+            decision={asking}
+            onSettled={(message, added) =>
+              done(asking, {
+                message,
+                undoKey: null,
+                online: added ? projectKey(project) : null,
+              })
+            }
+            onTomorrow={() => {
+              putAside(asking, { until: tomorrowMorning() });
+              done(asking, {
+                message: "Home will ask again tomorrow morning.",
+                undoKey: asking.key,
+              });
+            }}
+            onRemove={(reason) => {
+              putAside(asking, { reason });
+              done(asking, { message: "Removed from Home.", undoKey: asking.key });
+            }}
+            openChat={(threadId) =>
+              void navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
+              })
+            }
+          />
+        </div>
+      ) : notice === null ? (
+        <p className="px-4 text-sm text-muted-foreground">Nothing is waiting here any more.</p>
+      ) : null}
+    </aside>
+  );
+}

@@ -47,6 +47,10 @@
       "types": "./src/ui/openTask.ts",
       "import": "./src/ui/openTask.ts"
     },
+    "./taskTab": {
+      "types": "./src/ui/TasksPanel.tsx",
+      "import": "./src/ui/TasksPanel.tsx"
+    },
     "./planner": {
       "types": "./src/planner/index.ts",
       "import": "./src/planner/index.ts"
