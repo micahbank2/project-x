@@ -11,7 +11,7 @@ import {
   whyHere,
   type EnvironmentTasks,
 } from "./inbox";
-import { boardOf, doneToday } from "./factory";
+import { boardOf, doneToday, whoLooked } from "./factory";
 import { titleEmoji } from "./emojiForTitle";
 import { hasEarlierInstructions, LEAD_INSTRUCTIONS } from "./leadInstructions";
 
@@ -82,8 +82,13 @@ describe("Home's order", () => {
       at("wrapping up", "finalizing:result", 5),
       at("just handed over", "completed", 60),
       at("by hand", null, 5),
+      { ...at("waits for the checker", "completed", 5), status: "In Review" },
+      { ...at("checker cut off", "interrupted", 5), status: "Testing" },
     ]);
-    expect(decisions.map(({ title, kind }) => [title, kind])).toEqual([["cut off", "stopped"]]);
+    expect(decisions.map(({ title, kind }) => [title, kind])).toEqual([
+      ["checker cut off", "stopped"],
+      ["cut off", "stopped"],
+    ]);
   });
 
   it("only passes on a suggestion the agent made", () => {
@@ -149,6 +154,20 @@ describe("the factory", () => {
     expect(board.checking.map((card) => card.task.title)).toEqual(["checked"]);
     expect(board.needsYou.map((decision) => decision.title)).toEqual(["asks"]);
     expect(board.working).toBe(2);
+  });
+
+  it("says who looked at a job since it last changed", () => {
+    const by = (role: string, minute: number, status = "completed") =>
+      ({
+        agentId: role === "builder" ? "build" : `factory-${role}:p`,
+        startedAt: `2026-12-25T10:0${minute}:00Z`,
+        status,
+      }) as unknown as TaskAgentRun;
+    expect(whoLooked([by("builder", 1), by("checker", 2), by("tester", 3)])).toMatch(
+      /^A checker read it and a tester tried it/,
+    );
+    expect(whoLooked([by("builder", 1), by("checker", 2), by("builder", 3)])).toMatch(/^Nobody/);
+    expect(whoLooked([by("builder", 1), by("checker", 2, "failed")])).toMatch(/^Nobody/);
   });
 
   it("counts a job as done today only once its work is in the project", () => {

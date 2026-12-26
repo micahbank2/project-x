@@ -10,10 +10,7 @@ import * as Schema from "effect/Schema";
 
 import { Button } from "../components/ui/button";
 import { Dialog, DialogPopup } from "../components/ui/dialog";
-import { SidebarInset } from "../components/ui/sidebar";
 import WorkflowThreadPane from "../components/workflows/WorkflowThreadPane";
-import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
-import { isElectron } from "../env";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { cn } from "../lib/utils";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
@@ -21,6 +18,8 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { boardOf, doneToday, type JobCard } from "./factory";
 import { decisionsOf, whyHere, type Decision } from "./inbox";
 import { OpenJob } from "./OpenJob";
+import { FactoryFrame } from "./FactoryFrame";
+import { FactorySetUp } from "./FactorySetUp";
 import { PanelEdge, usePanelWidth } from "./PanelEdge";
 import { HeaderProjectSelect, isRealProject, projectKey } from "./ProjectPicker";
 import { isLead, LeadForm } from "./SetUpLead";
@@ -51,11 +50,11 @@ export function FactoryView({ viewSwitch }: { readonly viewSwitch: ReactNode }) 
     projects[0];
   if (project === undefined)
     return (
-      <Frame header={viewSwitch}>
+      <FactoryFrame header={viewSwitch}>
         <p className="p-6 text-sm text-muted-foreground">
           Add a project first. Its work shows up here.
         </p>
-      </Frame>
+      </FactoryFrame>
     );
   return (
     <ProjectFactory
@@ -100,20 +99,6 @@ function useOpenJob(): [string | null, (job: string | null) => void] {
 const jobOf = (decision: Decision): string =>
   decision.source === "task" ? decision.task.id : decision.key;
 
-function Frame(props: { readonly header: ReactNode; readonly children: ReactNode }) {
-  return (
-    <SidebarInset role="main" className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
-      <WorkspacePageHeader
-        electron={isElectron}
-        className="@container/tasks-header border-b border-border"
-      >
-        {props.header}
-      </WorkspacePageHeader>
-      <div className="flex min-h-0 flex-1">{props.children}</div>
-    </SidebarInset>
-  );
-}
-
 function ProjectFactory(props: {
   readonly project: EnvironmentProject;
   readonly lead: Bot | null;
@@ -130,6 +115,7 @@ function ProjectFactory(props: {
   const { facts, failed, canPause, setPaused } = useFactoryFacts(environmentId, project.id, here);
   const leadBusy = useBotStatus(environmentId, lead ?? undefined).state === "working";
   const [switching, setSwitching] = useState(false);
+  const [settingUp, setSettingUp] = useState(false);
   // On a narrow window the lead and the board take turns.
   const [talking, setTalking] = useState(false);
   const leadWidth = usePanelWidth("factory.lead");
@@ -175,8 +161,21 @@ function ProjectFactory(props: {
     setSwitching(false);
   };
 
+  if (settingUp)
+    return (
+      <FactorySetUp
+        project={project}
+        title={
+          <>
+            <div className="shrink-0">{props.viewSwitch}</div>
+            {props.picker}
+          </>
+        }
+        onClose={() => setSettingUp(false)}
+      />
+    );
   return (
-    <Frame
+    <FactoryFrame
       header={
         <>
           <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -203,6 +202,17 @@ function ProjectFactory(props: {
           >
             {talking ? "See the work" : "Talk to the lead"}
           </Button>
+          {facts.canSetUp ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="hidden shrink-0 md:inline-flex"
+              title="Who builds, who checks, and which AI each one uses"
+              onClick={() => setSettingUp(true)}
+            >
+              Set up
+            </Button>
+          ) : null}
           {facts.paused !== null && canPause ? (
             <Button
               size="sm"
@@ -288,7 +298,7 @@ function ProjectFactory(props: {
               <Tile
                 key={card.task.id}
                 title={card.task.title}
-                line={busyLine(card, now)}
+                line={checkingLine(card, now, paused)}
                 open={card.task.id === opened}
                 onOpen={() => toggle(card.task.id)}
               />
@@ -336,7 +346,7 @@ function ProjectFactory(props: {
           onClose={() => openJob(null)}
         />
       )}
-    </Frame>
+    </FactoryFrame>
   );
 }
 
@@ -345,6 +355,12 @@ function queuedLine(card: JobCard, paused: boolean): string {
   if (paused) return "Waits until you start again";
   if (card.worker === null) return "No worker has it yet";
   return card.behind ? `Waits for ${card.worker}` : `For ${card.worker}`;
+}
+
+function checkingLine(card: JobCard, now: number, paused: boolean): string {
+  if (card.startedAt !== null) return busyLine(card, now);
+  if (paused) return "Waits until you start again";
+  return card.worker === null ? "Nobody checks this yet" : `Waits for the ${card.worker}`;
 }
 
 function busyLine(card: JobCard, now: number): string {

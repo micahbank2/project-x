@@ -43,6 +43,7 @@ import {
   normalizeAutomationTemplate,
 } from "../automations/automationWrites.ts";
 import { BotService } from "../bots/BotService.ts";
+import { factoryAgents, FactorySetups } from "../factory/FactorySetups.ts";
 import { PausedProjects } from "../factory/PausedProjects.ts";
 import { JobCopies } from "../jobCopies/JobCopies.ts";
 import { Sites } from "../sites/Sites.ts";
@@ -464,6 +465,8 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     [TASK_AGENTS_RPC_METHODS.siteKeep]: operate,
     [TASK_AGENTS_RPC_METHODS.pausedProjects]: read,
     [TASK_AGENTS_RPC_METHODS.pauseProject]: operate,
+    [TASK_AGENTS_RPC_METHODS.factoryLook]: read,
+    [TASK_AGENTS_RPC_METHODS.factorySave]: operate,
   },
   handlers: () =>
     TaskAgentsRpcGroup.toLayer(
@@ -595,6 +598,32 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
               yield* paused.set(input.projectId, input.paused);
               if (!input.paused) yield* startWaitingJobs(input.projectId);
               return { projectIds: yield* paused.list };
+            }),
+          ),
+        [TASK_AGENTS_RPC_METHODS.factoryLook]: ({ projectId }) =>
+          FactorySetups.pipe(
+            Effect.flatMap((setups) => setups.get(projectId)),
+            Effect.map((setup) => ({ setup })),
+          ),
+        [TASK_AGENTS_RPC_METHODS.factorySave]: ({ projectId, setup }) =>
+          asTaskRpc(
+            Effect.gen(function* () {
+              const repository = yield* TaskRepository;
+              const taskAgents = yield* TaskAgentService;
+              const setups = yield* FactorySetups;
+              const timestamp = yield* now;
+              // The workers first: a job must never go to a step where nobody works.
+              for (const each of factoryAgents(projectId, setup)) {
+                const existing = Option.getOrNull(yield* repository.getAgentById({ id: each.id }));
+                const agent = yield* repository.upsertAgent({
+                  ...each,
+                  createdAt: existing?.createdAt ?? timestamp,
+                  updatedAt: timestamp,
+                });
+                yield* taskAgents.scheduleAgentChanged({ agent, reason: "upserted" });
+              }
+              yield* setups.set(projectId, setup);
+              return { setup };
             }),
           ),
       }),

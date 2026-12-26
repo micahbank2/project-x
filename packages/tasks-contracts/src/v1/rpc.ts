@@ -55,7 +55,13 @@ import {
   TaskScheduleUpdateInput,
   TaskScheduleWriteResult,
 } from "./schedule.ts";
-import { PausedProjectsResult, PauseProjectInput } from "./factory.ts";
+import {
+  FactoryLookInput,
+  FactoryLookResult,
+  FactorySaveInput,
+  PausedProjectsResult,
+  PauseProjectInput,
+} from "./factory.ts";
 import { SiteInput, SiteKeepInput, SitePutInput, SiteState } from "./sites.ts";
 import { JobCopyAddResult, JobCopyInput, JobCopyState, JobCopyWaitingResult } from "./jobCopies.ts";
 import {
@@ -189,6 +195,8 @@ export const TASK_AGENTS_RPC_METHODS = {
   /** Projects where no job starts for now. */
   pausedProjects: `${TASK_AGENTS_RPC_NAMESPACE}.pausedProjects`,
   pauseProject: `${TASK_AGENTS_RPC_NAMESPACE}.pauseProject`,
+  factoryLook: `${TASK_AGENTS_RPC_NAMESPACE}.factoryLook`,
+  factorySave: `${TASK_AGENTS_RPC_NAMESPACE}.factorySave`,
 } as const;
 
 export const TASK_AUTOMATIONS_RPC_METHODS = {
@@ -520,6 +528,16 @@ export const TaskAgentsPauseProjectRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.pauseP
   success: PausedProjectsResult,
   error: TaskError,
 });
+export const TaskAgentsFactoryLookRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.factoryLook, {
+  payload: FactoryLookInput,
+  success: FactoryLookResult,
+  error: TaskError,
+});
+export const TaskAgentsFactorySaveRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.factorySave, {
+  payload: FactorySaveInput,
+  success: FactoryLookResult,
+  error: TaskError,
+});
 
 export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsUpsertRpc,
@@ -537,6 +555,8 @@ export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsSiteKeepRpc,
   TaskAgentsPausedProjectsRpc,
   TaskAgentsPauseProjectRpc,
+  TaskAgentsFactoryLookRpc,
+  TaskAgentsFactorySaveRpc,
 );
 
 export const TaskAutomationsUpsertRpc = Rpc.make(TASK_AUTOMATIONS_RPC_METHODS.upsert, {

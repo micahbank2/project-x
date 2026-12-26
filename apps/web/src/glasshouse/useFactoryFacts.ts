@@ -13,9 +13,11 @@ interface FactoryFacts {
   readonly done: TaskPageResult["tasks"];
   /** Null when this computer cannot pause work. */
   readonly paused: boolean | null;
+  /** Whether this computer can have a checker and a tester. */
+  readonly canSetUp: boolean;
 }
 
-const NOTHING: FactoryFacts = { workers: [], runs: [], done: [], paused: null };
+const NOTHING: FactoryFacts = { workers: [], runs: [], done: [], paused: null, canSetUp: false };
 
 /**
  * Who works on a project, what they finished and whether it is paused. Reads again whenever
@@ -46,8 +48,12 @@ export function useFactoryFacts(
       }),
       // An older computer has no pause.
       client.agents.pausedProjects({}).catch(() => null),
+      client.agents.factoryLook({ projectId }).then(
+        () => true,
+        () => false,
+      ),
     ]).then(
-      ([{ agents }, { runs }, { tasks }, paused]) => {
+      ([{ agents }, { runs }, { tasks }, paused, canSetUp]) => {
         if (stale) return;
         setFailed(false);
         setLoaded({
@@ -57,6 +63,7 @@ export function useFactoryFacts(
             runs,
             done: tasks,
             paused: paused === null ? null : paused.projectIds.includes(projectId),
+            canSetUp,
           },
         });
       },

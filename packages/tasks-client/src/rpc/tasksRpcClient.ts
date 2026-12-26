@@ -122,6 +122,8 @@ export interface TasksWebRpcClient {
     readonly siteKeep: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteKeep>;
     readonly pausedProjects: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.pausedProjects>;
     readonly pauseProject: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.pauseProject>;
+    readonly factoryLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.factoryLook>;
+    readonly factorySave: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.factorySave>;
   };
   readonly automations: {
     readonly upsert: RpcUnaryMethod<typeof TASK_AUTOMATIONS_RPC_METHODS.upsert>;
@@ -439,6 +441,15 @@ export function createTasksWebRpcClient(
           "agents.pauseProject",
           "canMutateAgents",
           TASK_AGENTS_RPC_METHODS.pauseProject,
+          input,
+        ),
+      factoryLook: (input) =>
+        request("agents.factoryLook", "canReadAgents", TASK_AGENTS_RPC_METHODS.factoryLook, input),
+      factorySave: (input) =>
+        request(
+          "agents.factorySave",
+          "canMutateAgents",
+          TASK_AGENTS_RPC_METHODS.factorySave,
           input,
         ),
     },

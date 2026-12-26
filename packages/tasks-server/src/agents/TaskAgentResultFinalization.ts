@@ -1,4 +1,6 @@
 import {
+  factoryRoleOf,
+  READY_STATUS,
   sameTaskStatus,
   TASK_STATUS_CHANGED_EVENT,
   TaskEventId,
@@ -178,9 +180,11 @@ export const makeTaskAgentResultConsumer =
         events,
       });
       yield* recordFinished(finalized, result.blocked ? "result_blocked" : "result");
-      // A blocked run can start agents waiting on run statuses even when the
-      // task status stays the same.
-      if (finalized && (statusChanged || result.blocked)) {
+      // A blocked run can start agents waiting on run statuses even when the task status stays
+      // the same, and a run that set its status earlier hands the job on only now.
+      const ready =
+        sameTaskStatus(task.status, READY_STATUS) || factoryRoleOf(run.agentId) !== "builder";
+      if (finalized && (statusChanged || result.blocked || ready)) {
         const updated = yield* repository.getById({ id: task.id });
         if (Option.isSome(updated)) {
           yield* deps.scheduleTaskChanged({

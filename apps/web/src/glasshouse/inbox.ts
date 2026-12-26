@@ -3,7 +3,7 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
-import type { TaskPageResult } from "@t3tools/tasks-contracts/v1";
+import { JOB_TAG_PREFIX, type TaskPageResult } from "@t3tools/tasks-contracts/v1";
 
 import { displayTitle, needsYou, threadKey, timeOf, waitsWithoutCard } from "./model";
 
@@ -54,6 +54,10 @@ const TASK_KINDS: Readonly<Record<string, DecisionKind>> = {
   // Installs from before the current statuses.
   "needs review": "check",
 };
+/** Another worker looks at the job before the person does. */
+export const isChecking = (task: Pick<TaskListItem, "status">) =>
+  ["in review", "testing"].includes(status(task));
+
 /** A worker that was just handed a job has this long to start on it. */
 const HANDOVER = 60_000;
 
@@ -66,10 +70,13 @@ export function isAbandoned(
   now: number,
 ): boolean {
   const run = task.latestRunStatus;
+  const checking = isChecking(task);
   return (
-    ["in progress", "in review"].includes(status(task)) &&
+    (checking || status(task) === "in progress") &&
     typeof run === "string" &&
     run !== "running" &&
+    // Between two steps the last worker is done and the next one may wait for its turn.
+    !(checking && run === "completed") &&
     !run.startsWith("finalizing:") &&
     now - timeOf(task.updatedAt) > HANDOVER
   );
@@ -85,6 +92,7 @@ const ACTIVE_STATUSES = new Set(["to do", "in progress"]);
 export function jobsWaitingOn(task: TaskListItem, all: ReadonlyArray<TaskListItem>): number {
   const tags = task.tags.filter(
     (tag) =>
+      !tag.startsWith(JOB_TAG_PREFIX) &&
       !all.some(
         (other) =>
           other.id !== task.id && ACTIVE_STATUSES.has(status(other)) && other.tags.includes(tag),

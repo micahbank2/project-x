@@ -1,5 +1,14 @@
 import {
+  CHECKING_STATUS,
+  DEFAULT_TASK_STATUS,
+  factoryPathOf,
+  factoryRoleOf,
+  NEEDS_PERSON_STATUS,
+  READY_STATUS,
   sameTaskStatus,
+  TASK_STATUS_CHANGED_EVENT,
+  TaskStatusChangedPayload,
+  TESTING_STATUS,
   LEGACY_TASK_WORKFLOW_VERSION,
   type TaskWorkflowVersion,
   TaskAgentRunId,
@@ -21,6 +30,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
@@ -32,6 +42,7 @@ import {
   ThreadManagementService,
   type RestartContinuationGate,
 } from "../../../../apps/server/src/extensionApi.ts";
+import { FactorySetups, MAX_CHECKS, nextStep } from "../factory/FactorySetups.ts";
 import { PausedProjects } from "../factory/PausedProjects.ts";
 import { JobCopies, type JobCopy } from "../jobCopies/JobCopies.ts";
 import { jobCopySection } from "../jobCopies/jobCopyPrompt.ts";
@@ -162,6 +173,11 @@ export function isBlockedTaskStatus(status: string): boolean {
  */
 export const FAILED_TASK_STATUS = "Failed";
 export const RESUMED_TASK_STATUS = "In Progress";
+
+const decodeStatusChange = Schema.decodeUnknownOption(TaskStatusChangedPayload);
+
+const isBot = (agent: Pick<TaskAgent, "id" | "startTags">) =>
+  agent.startTags.length === 1 && agent.startTags[0] === `bot:${agent.id}`;
 
 export function isFailedTaskStatus(status: string): boolean {
   return sameTaskStatus(status, FAILED_TASK_STATUS);
@@ -532,6 +548,9 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectStoreV2;
   const jobCopies = yield* JobCopies;
   const pausedProjects = yield* PausedProjects;
+  const factorySetups = yield* FactorySetups;
+  const setupOf = (task: Task) =>
+    factorySetups.get(task.projectId).pipe(Effect.orElseSucceed(() => null));
   const crypto = yield* SecureRandom.SecureRandom;
   const recordFirstUse = yield* makeFirstUseRecorder;
   const recordRunFinished = yield* makeAgentRunFinishedRecorder(repository);
@@ -1183,7 +1202,10 @@ const make = Effect.gen(function* () {
     const threadId = ThreadId.make(yield* randomId("task-agent"));
     const runId = TaskAgentRunId.make(yield* randomId("task-agent-run"));
     const { runtimeMode, interactionMode } = agentRunModes(agent.config);
-    const modelSelection = agent.config.modelSelection;
+    const modelSelection =
+      factoryRoleOf(agent.id) === "builder" && !isBot(agent)
+        ? ((yield* setupOf(task))?.models.builder ?? agent.config.modelSelection)
+        : agent.config.modelSelection;
     const title = `${agent.name}: ${task.title}`;
 
     // Eligibility is re-checked inside the insert, so a close, postponement,
@@ -1342,11 +1364,59 @@ const make = Effect.gen(function* () {
     startCeiling?: RunModes | null,
   ) {
     const nowMs = Date.parse(yield* now);
+    // A worker that starts on its tag in any status would otherwise join the checker.
+    const step = [CHECKING_STATUS, TESTING_STATUS].some((status) =>
+      sameTaskStatus(status, task.status),
+    );
+    const only = step && (yield* setupOf(task)) !== null;
     yield* Effect.forEach(
-      agents.filter((agent) => startsForTask(agent, task, nowMs)),
+      agents.filter(
+        (agent) =>
+          startsForTask(agent, task, nowMs) && (!only || factoryRoleOf(agent.id) !== "builder"),
+      ),
       (agent) => startAgent(agent, task, startCeiling),
       { discard: true, concurrency: 1 },
     );
+  });
+
+  /**
+   * Moves a job that a worker just finished to the project's next step. Null when there is none.
+   * Decided here, not by the worker, so a step cannot be forgotten.
+   */
+  const handOn = Effect.fn("TaskAgentService.handOn")(function* (task: Task) {
+    if (task.audience !== "agent" || task.archivedAt !== null) return null;
+    const ready = sameTaskStatus(task.status, READY_STATUS);
+    if (!ready && !sameTaskStatus(task.status, DEFAULT_TASK_STATUS)) return null;
+    const setup = yield* setupOf(task);
+    if (setup === null) return null;
+    if ((yield* repository.listActiveAgentRunsForTask({ id: task.id })).length > 0) return null;
+    // Only a worker's own word moves a job on. A person or a lead who sets a status means it.
+    const { events } = yield* repository.events({
+      taskId: task.id,
+      kinds: [TASK_STATUS_CHANGED_EVENT],
+      limit: 1,
+    });
+    const change = Option.getOrNull(decodeStatusChange(events[0]?.payload));
+    if (change === null || change.actor.type !== "agent-run") return null;
+    const run = Option.getOrNull(
+      yield* repository.getAgentRunById({ id: TaskAgentRunId.make(change.actor.agentRunId) }),
+    );
+    if (run === null || run.taskId !== task.id) return null;
+    const agent = Option.getOrNull(yield* repository.getAgentById({ id: run.agentId }));
+    if (agent !== null && isBot(agent)) return null;
+    const role = factoryRoleOf(run.agentId);
+    const status = ready
+      ? nextStep(role, factoryPathOf(task.tags), setup)
+      : role !== "builder" &&
+          (yield* repository.searchAgentRuns({
+            taskId: task.id,
+            agentId: run.agentId,
+            limit: MAX_CHECKS,
+          })).length >= MAX_CHECKS
+        ? NEEDS_PERSON_STATUS
+        : null;
+    if (status === null) return null;
+    return yield* repository.update({ id: task.id, status, actor: { type: "server" } });
   });
 
   const reconcileTask = Effect.fn("TaskAgentService.reconcileTask")(function* ({
@@ -1387,6 +1457,12 @@ const make = Effect.gen(function* () {
     );
     if (current === null) return;
     const agents = yield* repository.listAllAgents();
+    const handedOn = yield* handOn(current);
+    if (handedOn !== null) {
+      // The person set this step up, so it does not depend on what the last worker may do.
+      yield* startMatchingAgents(agents, handedOn);
+      return;
+    }
     yield* startMatchingAgents(agents, task, startCeiling);
     if (reason === "created" || reason === "updated") {
       const waiting = noMatchingAgentReason(agents, task, Date.parse(yield* now));

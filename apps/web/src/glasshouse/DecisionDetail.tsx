@@ -19,7 +19,7 @@ import {
 } from "@t3tools/contracts";
 import { readTasksWebAccess, readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { TriangleAlertIcon } from "lucide-react";
-import type { JobCopyState } from "@t3tools/tasks-contracts/v1";
+import { factoryRoleOf, type JobCopyState } from "@t3tools/tasks-contracts/v1";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ApprovalText } from "../components/chat/ApprovalText";
@@ -30,7 +30,8 @@ import { useEnvironmentScope } from "../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { explainApproval } from "./explainRequest";
-import { readOption, readOutput, whyHere, type Decision } from "./inbox";
+import { whoLooked } from "./factory";
+import { isChecking, readOption, readOutput, whyHere, type Decision } from "./inbox";
 import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
 import { SeeIt } from "./SeeIt";
 import { TitleEmoji } from "./TitleEmoji";
@@ -560,6 +561,8 @@ const TRY_AGAIN =
 const newestRun = <Run extends { readonly startedAt: string }>(runs: ReadonlyArray<Run>) =>
   runs.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
 
+const NEWS = "Another worker looked at this job after you. Read it again with task_get first.\n\n";
+
 const NOTE_START = 280;
 
 /** What the worker wrote. Beside a finished page a long note starts short. */
@@ -631,17 +634,27 @@ function TaskDecision(
 
   const reply = (text: string, said: string) =>
     void attempt(async () => {
-      const run = await latestRun();
+      const { runs } = await client.agents.searchRuns({ taskId: task.id, limit: 50 });
+      const last = newestRun(runs);
+      // A checker or tester can go on with its own look. Only the builder changes the work.
+      const run =
+        decision.kind === "stopped" || decision.kind === "stuck"
+          ? last
+          : (newestRun(runs.filter(({ agentId }) => factoryRoleOf(agentId) === "builder")) ?? last);
       if (!run)
         throw new Error("No worker has started on this yet, so nobody would get your answer.");
-      await client.agents.messageRun({ runId: run.id, text });
+      await client.agents.messageRun({
+        runId: run.id,
+        text: run === last ? text : NEWS + text,
+      });
       // The worker has it now. If only this last step fails, the row stays and says so.
-      await client.tasks.update({ id: task.id, status: "In Progress" });
+      if (!isChecking(task)) await client.tasks.update({ id: task.id, status: "In Progress" });
       props.onSettled(said);
     }, "Your answer didn't go through. Try again.");
 
   const [copy, setCopy] = useState<JobCopyState | null>(null);
   const [pageThread, setPageThread] = useState<ThreadId | null>(null);
+  const [looked, setLooked] = useState<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the computer what the finished job changed
   useEffect(() => {
     if (!checking) return;
@@ -651,15 +664,18 @@ function TaskDecision(
       (state) => {
         if (!current) return;
         setCopy(state);
-        if (state.page === null) return;
-        // The page is read as one of the worker's chat files. Without it the card still works.
-        agents.searchRuns({ taskId: task.id, limit: 50 }).then(
-          ({ runs }) => current && setPageThread(newestRun(runs)?.threadId ?? null),
-          () => undefined,
-        );
       },
       (cause: unknown) =>
         current && setError(thrownMessage(cause, "Couldn't read what this job changed.")),
+    );
+    // The page is read as one of the worker's chat files. Without it the card still works.
+    agents.searchRuns({ taskId: task.id, limit: 50 }).then(
+      ({ runs }) => {
+        if (!current) return;
+        setPageThread(newestRun(runs)?.threadId ?? null);
+        setLooked(whoLooked(runs));
+      },
+      () => undefined,
     );
     return () => {
       current = false;
@@ -731,6 +747,7 @@ function TaskDecision(
             />
           ) : null}
           {note}
+          {looked ? <p className="text-muted-foreground">{looked}</p> : null}
           {copy?.type === "ready" ? <ChangedFiles files={copy.files} /> : null}
           {copy?.type === "clash" ? (
             <>

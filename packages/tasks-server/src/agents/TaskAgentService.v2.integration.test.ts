@@ -34,12 +34,15 @@ import {
   BotsRpcGroup,
   BotWriteInput,
   defaultBotAppearance,
+  factoryRoleOf,
+  type FactorySetup,
   TASKS_RPC_METHODS,
   TaskAgentId,
   TaskId,
   TasksRpcGroup,
   type Task,
   type TaskAgent,
+  type TaskAgentRun,
 } from "@t3tools/tasks-contracts/v1";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -67,6 +70,7 @@ import * as ServerSettings from "../../../../apps/server/src/serverSettings.ts";
 import { ServerConfig } from "../../../../apps/server/src/config.ts";
 import { ProjectService } from "../../../../apps/server/src/project/ProjectService.ts";
 import { ManagedProjectFolders } from "../../../../apps/server/src/project/ManagedProjectFolders.ts";
+import { factoryAgents, FactorySetups } from "../factory/FactorySetups.ts";
 import { JobCopies } from "../jobCopies/JobCopies.ts";
 import { GitWorkflowService } from "../../../../apps/server/src/git/GitWorkflowService.ts";
 import { ThreadWorkspaceService } from "../../../../apps/server/src/project/ThreadWorkspaceService.ts";
@@ -551,7 +555,7 @@ function makeLayer(
           }),
       }),
     ),
-    Layer.provideMerge(Layer.succeed(ServerConfig, { baseDir: cwd } as never)),
+    Layer.provideMerge(Layer.succeed(ServerConfig, { baseDir: cwd, stateDir: cwd } as never)),
     // A custom instance id runs only when it is configured.
     Layer.provideMerge(
       ServerSettings.layerTest({ providerInstances: { [instanceId]: { driver } } }).pipe(
@@ -3518,6 +3522,72 @@ it.live("bot tools answer invalid arguments with what is wrong and what is allow
         index: null,
       });
       assert.isFalse(history.isError, history.text);
+    }),
+  ),
+);
+
+it.live("a job goes from its builder to the checker and the tester before it is ready", () =>
+  runSlice("task-agent-v2-factory", ({ repository, taskAgents, runsOf, runWithStatus, started }) =>
+    Effect.gen(function* () {
+      const setups = yield* FactorySetups;
+      const setup: FactorySetup = {
+        check: ["everyday"],
+        test: ["everyday"],
+        models: { builder: null, checker: agentModel, tester: agentModel },
+      };
+      for (const each of factoryAgents(projectId, setup))
+        yield* repository.upsertAgent({ ...each, createdAt: timestamp, updatedAt: timestamp });
+      yield* repository.upsertAgent(agent);
+      yield* setups.set(projectId, setup);
+
+      const runNumber = (count: number) =>
+        eventually(
+          `run ${count}`,
+          runsOf.pipe(
+            Effect.map((runs) =>
+              runs.length === count
+                ? Option.fromNullishOr(runs.find((run) => run.status === "running"))
+                : Option.none(),
+            ),
+          ),
+        );
+      const finish = (run: TaskAgentRun, status: string) =>
+        Effect.gen(function* () {
+          const reply = yield* callTaskTool(run.threadId, "task_update", {
+            id: task.id,
+            status,
+            assigneeAgentRunId: null,
+          });
+          assert.isFalse(reply.isError, reply.text);
+          yield* eventually("the run to end", runWithStatus(run.id, "completed"));
+        });
+
+      const created = yield* repository.upsert({ ...task, description: `Edit it. ${HOLD}` });
+      yield* taskAgents.scheduleTaskChanged({ task: created, reason: "created" });
+      const steps: ReadonlyArray<readonly [who: string, says: string]> = [
+        ["builder", "To Verify"],
+        ["checker", "To Do"],
+        ["builder", "To Verify"],
+        ["checker", "To Verify"],
+        ["tester", "To Verify"],
+      ];
+      for (const [index, [who, says]] of steps.entries()) {
+        const run = yield* runNumber(index + 1);
+        assert.equal(factoryRoleOf(run.agentId), who);
+        yield* eventually(
+          "its turn",
+          Ref.get(started).pipe(
+            Effect.map((turns) =>
+              Option.fromNullishOr(turns.find(({ threadId }) => threadId === run.threadId)),
+            ),
+          ),
+        );
+        yield* finish(run, says);
+      }
+      yield* Effect.sleep("300 millis");
+      assert.lengthOf(yield* runsOf, steps.length);
+      const done = Option.getOrThrow(yield* repository.getById({ id: task.id }));
+      assert.equal(done.status, "To Verify");
     }),
   ),
 );

@@ -1,7 +1,7 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import type { TaskAgent, TaskAgentRun } from "@t3tools/tasks-contracts/v1";
+import { factoryRoleOf, type TaskAgent, type TaskAgentRun } from "@t3tools/tasks-contracts/v1";
 
-import type { Decision, EnvironmentTasks } from "./inbox";
+import { type Decision, type EnvironmentTasks, isChecking } from "./inbox";
 
 type TaskListItem = EnvironmentTasks["tasks"][number];
 type Worker = Pick<
@@ -31,11 +31,17 @@ export interface Board {
 
 const status = (task: TaskListItem) => task.status.trim().toLowerCase();
 
+const startsAt = (worker: Worker, task: TaskListItem) =>
+  worker.startStatuses.some((entry) => entry.trim().toLowerCase() === status(task));
+
 const takes = (worker: Worker, task: TaskListItem) =>
   worker.enabled &&
   worker.archivedAt === null &&
   (worker.projectId === null || worker.projectId === task.projectId) &&
-  worker.startTags.length > 0 &&
+  // A checking step belongs to the one who starts there, whatever tags the job has.
+  (isChecking(task)
+    ? factoryRoleOf(worker.id) !== "builder" && startsAt(worker, task)
+    : worker.startTags.length > 0) &&
   worker.startTags.every((tag) => task.tags.includes(tag));
 
 /** One project's open jobs by where they stand. What waits on the person is never in two places. */
@@ -76,7 +82,7 @@ export function boardOf(input: {
         behind: run === undefined && active.some((entry) => entry.agentId === worker?.id),
       };
     });
-  const checking = cards.filter(({ task }) => status(task) === "in review");
+  const checking = cards.filter(({ task }) => isChecking(task));
   const building = cards.filter(
     (card) =>
       !checking.includes(card) && (card.startedAt !== null || status(card.task) === "in progress"),
@@ -88,6 +94,26 @@ export function boardOf(input: {
     needsYou,
     working: cards.filter((card) => card.startedAt !== null).length,
   };
+}
+
+type Look = Pick<TaskAgentRun, "agentId" | "startedAt" | "status">;
+
+/** Who looked at a finished job since a worker last changed it, in words for the person. */
+export function whoLooked(runs: ReadonlyArray<Look>): string {
+  const newest = runs.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const change = newest.findIndex((run) => factoryRoleOf(run.agentId) === "builder");
+  const roles = newest
+    .slice(0, change === -1 ? undefined : change)
+    .filter((run) => run.status === "completed")
+    .map((run) => factoryRoleOf(run.agentId));
+  const checked = roles.includes("checker");
+  if (roles.includes("tester"))
+    return checked
+      ? "A checker read it and a tester tried it before it came to you."
+      : "A tester tried it before it came to you. Nobody else read it.";
+  return checked
+    ? "A checker read it before it came to you. Nobody tried it out."
+    : "Nobody checked this before you.";
 }
 
 /** Jobs that were finished since midnight and need nothing more, the newest first. */
