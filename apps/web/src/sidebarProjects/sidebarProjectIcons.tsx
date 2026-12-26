@@ -8,6 +8,8 @@ import { SIDEBAR_ICON_SIZE } from "../sidebarMetrics/sidebarMetrics";
 import { useServerConfigs } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { primaryScratchProject } from "./sidebarProjects.logic";
+import { showsTitleEmoji } from "../glasshouse/showsTitleEmoji";
+import { TitleEmoji } from "../glasshouse/TitleEmoji";
 
 /*
  * Rows and icons of the sidebar's Projects section, shared with the project
@@ -41,6 +43,9 @@ export function AllProjectsIcon(props: { readonly className?: string }) {
  * tile (`ProjectMonogram`) filled plain gray, without letters.
  */
 export function NoProjectIcon(props: { readonly className?: string }) {
+  // Project X: names get an emoji, and this one stands for chats outside any project.
+  if (showsTitleEmoji())
+    return <TitleEmoji title="Chat" className={props.className ?? SIDEBAR_ICON_SIZE} />;
   return (
     <span
       aria-hidden="true"
