@@ -20,6 +20,8 @@ export const JobCopyState = Schema.Struct({
   clashes: Schema.Array(Schema.String),
   /** On a clash, the Git name of the project's newer state, for the worker to bring in. */
   newer: Schema.NullOr(Schema.String),
+  /** A page to show before the work is added, when a browser can open it as it is. */
+  page: Schema.NullOr(Schema.Struct({ folder: Schema.String, path: Schema.String })),
 });
 export type JobCopyState = typeof JobCopyState.Type;
 

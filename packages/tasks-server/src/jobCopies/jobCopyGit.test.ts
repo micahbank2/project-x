@@ -90,6 +90,7 @@ it.layer(NodeServices.layer)("a job's own copy", (it) => {
         assert.deepEqual(seen, {
           type: "ready",
           newer: null,
+          page: null,
           clashes: [],
           files: [
             { path: "new file.txt", added: 1, removed: 0 },
@@ -187,6 +188,28 @@ it.layer(NodeServices.layer)("a job's own copy", (it) => {
       for (const at of [page, index.stdout.trim()]) NodeFS.utimesSync(at, long, long);
       yield* jobs.save(root, TASK);
       assert.deepEqual(yield* jobs.waiting(root), [TASK]);
+    }),
+  );
+
+  it.effect("finds the page to show, unless the project has to be built first", () =>
+    Effect.gen(function* () {
+      const { root, jobs, copy, file } = yield* setUp((at) => {
+        NodeFS.mkdirSync(NodePath.join(at, "site"));
+        NodeFS.writeFileSync(NodePath.join(at, "site", "index.html"), "<p>Hi</p>");
+        git(at, ["add", "-A"]);
+        git(at, ["commit", "-m", "Site"]);
+      });
+      const path = yield* copy();
+      const pageAfter = Effect.fn("pageAfter")(function* (name: string, text: string) {
+        file(path, name).write(text);
+        const { page } = yield* jobs.look(root, TASK);
+        return page === null ? null : NodePath.relative(NodeFS.realpathSync(path), page.path);
+      });
+      assert.isNull(yield* pageAfter("notes.txt", "notes"));
+      assert.equal(yield* pageAfter("site/look.css", "p {}"), "site/index.html");
+      assert.equal(yield* pageAfter("site/about.html", "<p>Us</p>"), "site/about.html");
+      assert.equal(yield* pageAfter("index.html", "<p>Home</p>"), "index.html");
+      assert.isNull(yield* pageAfter("package.json", "{}"));
     }),
   );
 

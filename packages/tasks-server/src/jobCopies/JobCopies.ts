@@ -39,7 +39,7 @@ export interface JobCopiesShape {
   readonly waiting: Effect.Effect<ReadonlyArray<TaskId>>;
 }
 
-const NONE = { type: "none", files: [], clashes: [], newer: null } as const;
+const NONE = { type: "none", files: [], clashes: [], newer: null, page: null } as const;
 
 /** Every job works in a copy of its project. Without this service jobs share the project's folder. */
 export class JobCopies extends Context.Reference<JobCopiesShape>("project-x/JobCopies", {

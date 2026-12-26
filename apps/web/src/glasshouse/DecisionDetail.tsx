@@ -32,6 +32,7 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { explainApproval } from "./explainRequest";
 import { readOption, readOutput, whyHere, type Decision } from "./inbox";
 import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
+import { SeeIt } from "./SeeIt";
 import { TitleEmoji } from "./TitleEmoji";
 import { formatAgo } from "./time";
 
@@ -556,6 +557,9 @@ function QuestionDecision(
 const TRY_AGAIN =
   "Your last run stopped before the job was finished. Check what is already done, then finish it.";
 
+const newestRun = <Run extends { readonly startedAt: string }>(runs: ReadonlyArray<Run>) =>
+  runs.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+
 /* A worker's task: a question, something in the way, or finished work */
 
 function TaskDecision(
@@ -584,7 +588,7 @@ function TaskDecision(
 
   const latestRun = async () => {
     const { runs } = await client.agents.searchRuns({ taskId: task.id, limit: 50 });
-    return runs.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+    return newestRun(runs);
   };
 
   const openChat = () =>
@@ -606,17 +610,26 @@ function TaskDecision(
     }, "Your answer didn't go through. Try again.");
 
   const [copy, setCopy] = useState<JobCopyState | null>(null);
+  const [pageThread, setPageThread] = useState<ThreadId | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the computer what the finished job changed
   useEffect(() => {
     if (!checking) return;
     let current = true;
-    readTasksWebClient(environmentId)
-      .agents.copyLook({ taskId: task.id })
-      .then(
-        (state) => current && setCopy(state),
-        (cause: unknown) =>
-          current && setError(thrownMessage(cause, "Couldn't read what this job changed.")),
-      );
+    const { agents } = readTasksWebClient(environmentId);
+    agents.copyLook({ taskId: task.id }).then(
+      (state) => {
+        if (!current) return;
+        setCopy(state);
+        if (state.page === null) return;
+        // The page is read as one of the worker's chat files. Without it the card still works.
+        agents.searchRuns({ taskId: task.id, limit: 50 }).then(
+          ({ runs }) => current && setPageThread(newestRun(runs)?.threadId ?? null),
+          () => undefined,
+        );
+      },
+      (cause: unknown) =>
+        current && setError(thrownMessage(cause, "Couldn't read what this job changed.")),
+    );
     return () => {
       current = false;
     };
@@ -630,7 +643,7 @@ function TaskDecision(
         setCopy(added);
         return;
       }
-      if (added) setCopy({ type: "none", files: [], clashes: [], newer: null });
+      if (added) setCopy({ type: "none", files: [], clashes: [], newer: null, page: null });
       await client.tasks.update({ id: task.id, status: "Done" });
       props.onSettled(
         added === null
@@ -671,7 +684,19 @@ function TaskDecision(
       ) : null}
       {checking ? (
         <>
-          {copy?.type === "ready" ? <ChangedFiles files={copy.files} /> : null}
+          {copy?.type === "ready" ? (
+            <>
+              {copy.page && pageThread ? (
+                <SeeIt
+                  environmentId={environmentId}
+                  threadId={pageThread}
+                  page={copy.page}
+                  title={task.title}
+                />
+              ) : null}
+              <ChangedFiles files={copy.files} />
+            </>
+          ) : null}
           {copy?.type === "clash" ? (
             <>
               <Clash files={copy.clashes} />

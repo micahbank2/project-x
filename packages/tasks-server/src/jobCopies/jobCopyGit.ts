@@ -24,12 +24,13 @@ const decoded = (name: string) => Buffer.from(name, "hex").toString("utf8");
 const jobRef = (taskId: string, name: "base" | "tip" | "offered") =>
   `${REFS}/${encoded(taskId)}/${name}`;
 
-const NOTHING: JobCopyState = { type: "none", files: [], clashes: [], newer: null };
+const NOTHING: JobCopyState = { type: "none", files: [], clashes: [], newer: null, page: null };
 const clashOf = (taskId: string, clashes: ReadonlyArray<string>): JobCopyState => ({
   type: "clash",
   files: [],
   clashes,
   newer: jobRef(taskId, "offered"),
+  page: null,
 });
 const lines = (text: string) => text.split("\n").filter((line) => line !== "");
 
@@ -244,8 +245,43 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
       });
   });
 
+  /**
+   * The page a person would open to see the work: a changed one, or the one a changed style or
+   * picture belongs to. None where a package.json says the project has to be built or run first.
+   */
+  const pageOf = Effect.fn("jobCopyGit.pageOf")(function* (
+    folder: string,
+    files: ReadonlyArray<JobCopyFile>,
+  ) {
+    const has = (...parts: ReadonlyArray<string>) => fileSystem.exists(path.join(folder, ...parts));
+    const above = (directory: string): ReadonlyArray<string> =>
+      directory === "." ? ["."] : [directory, ...above(path.dirname(directory))];
+    const depth = (file: string) => file.split("/").length;
+    const changed = files
+      .map((file) => file.path)
+      .filter((file) => /\.html?$/iu.test(file))
+      .toSorted(
+        (a, b) =>
+          Number(/(?:^|\/)index\.html?$/iu.test(b)) - Number(/(?:^|\/)index\.html?$/iu.test(a)) ||
+          depth(a) - depth(b),
+      );
+    const owners = files.flatMap((file) =>
+      /\.(?:css|m?js|svg|png|jpe?g|webp|gif)$/iu.test(file.path)
+        ? above(path.dirname(file.path)).map((directory) => path.join(directory, "index.html"))
+        : [],
+    );
+    for (const page of new Set([...changed, ...owners])) {
+      if (!(yield* has(page))) continue;
+      const built = yield* Effect.forEach(above(path.dirname(page)), (directory) =>
+        has(directory, "package.json"),
+      );
+      return built.includes(true) ? null : { folder, path: path.join(folder, page) };
+    }
+    return null;
+  });
+
   const look = Effect.fn("jobCopyGit.look")(function* (root: string, taskId: string) {
-    yield* save(root, taskId);
+    const folder = yield* save(root, taskId);
     const compared = yield* compare(root, taskId);
     if (compared === null) return NOTHING;
     if (compared.tree === null) {
@@ -254,7 +290,13 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
     }
     const files = yield* filesBetween(root, compared.ours, compared.tree);
     if (files.length > 0)
-      return { type: "ready", files, clashes: [], newer: null } satisfies JobCopyState;
+      return {
+        type: "ready",
+        files,
+        clashes: [],
+        newer: null,
+        page: folder === null ? null : yield* pageOf(folder, files),
+      } satisfies JobCopyState;
     // The project already has all of it, so nothing waits any more.
     yield* setRef(root, jobRef(taskId, "base"), compared.tip);
     return NOTHING;
@@ -306,6 +348,7 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
       files,
       clashes: [],
       newer: null,
+      page: null,
       added: files.length > 0,
       committed,
     } satisfies JobCopyAddResult;
