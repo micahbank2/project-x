@@ -32,6 +32,7 @@ const order = (tasks: ReadonlyArray<Task>, unadded: ReadonlyArray<Task> = []) =>
   decisionsOf({
     threads: [],
     projects: [],
+    now: Date.UTC(2026, 11, 25, 1),
     tasks: [{ environmentId, tasks, unadded: new Set(unadded.map(({ id }) => id)) }],
   });
 
@@ -67,6 +68,22 @@ describe("Home's order", () => {
     const queued = task("next", "Queued", ["build"]);
     expect(jobsWaitingOn(stuck, [stuck, queued])).toBe(1);
     expect(jobsWaitingOn(stuck, [stuck, queued, task("now", "In Progress", ["build"])])).toBe(0);
+  });
+
+  it("brings back a job whose worker was cut off, but not one that is only being handed over", () => {
+    const at = (id: string, latestRunStatus: string | null, minute: number) => ({
+      ...task(id, "In Progress", ["build"], minute),
+      latestRunStatus,
+      updatedAt: new Date(Date.UTC(2026, 11, 25, 0, minute)).toISOString(),
+    });
+    const decisions = order([
+      at("cut off", "stopped", 5),
+      at("running", "running", 5),
+      at("wrapping up", "finalizing:result", 5),
+      at("just handed over", "completed", 60),
+      at("by hand", null, 5),
+    ]);
+    expect(decisions.map(({ title, kind }) => [title, kind])).toEqual([["cut off", "stopped"]]);
   });
 
   it("only passes on a suggestion the agent made", () => {

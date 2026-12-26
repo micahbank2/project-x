@@ -598,6 +598,7 @@ function TaskDecision(
   const { decision } = props;
   const { environmentId, task } = decision;
   const checking = decision.kind === "check";
+  const cutOff = decision.kind === "stopped" && task.status.trim().toLowerCase() !== "failed";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const access = readTasksWebAccess(environmentId);
@@ -709,8 +710,14 @@ function TaskDecision(
             : "This job stays where it is. Your other work keeps going."
       }
     >
+      {cutOff ? (
+        <p>
+          Nobody is working on this any more. The worker was cut off, which happens when the app
+          closes. What it did so far is kept.
+        </p>
+      ) : null}
       {checking ? null : note}
-      {crash && decision.kind === "stopped" ? (
+      {crash && decision.kind === "stopped" && !cutOff ? (
         <p className="text-muted-foreground">What went wrong: {crash}</p>
       ) : null}
       {checking ? (

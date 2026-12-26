@@ -49,7 +49,7 @@ export function useDecisions() {
   const tasks = useWorkerTasks();
   const aside = usePutAside();
   const now = useNow();
-  const all = decisionsOf({ threads, projects, tasks: tasks.environments });
+  const all = decisionsOf({ threads, projects, tasks: tasks.environments, now });
   return {
     decisions: all.filter((decision) => !isPutAside(aside, decision, now)),
     loading: tasks.loading,

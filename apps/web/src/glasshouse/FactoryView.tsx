@@ -128,6 +128,7 @@ function ProjectFactory(props: {
   const here = jobs.environments.find((entry) => entry.environmentId === environmentId);
   const now = useNow();
   const { facts, failed, canPause, setPaused } = useFactoryFacts(environmentId, project.id, here);
+  const leadBusy = useBotStatus(environmentId, lead ?? undefined).state === "working";
   const [switching, setSwitching] = useState(false);
   // On a narrow window the lead and the board take turns.
   const [talking, setTalking] = useState(false);
@@ -139,12 +140,20 @@ function ProjectFactory(props: {
     environmentId,
     projectId: project.id,
     tasks: here?.tasks ?? [],
-    decisions: decisionsOf({ threads, projects: [project], tasks: here ? [here] : [] }),
+    decisions: decisionsOf({ threads, projects: [project], tasks: here ? [here] : [], now }),
     workers: facts.workers,
     runs: facts.runs,
   });
   const done = doneToday(facts.done, here?.unadded ?? new Set(), now);
   const paused = facts.paused === true;
+  // While this shows, closing the app cuts somebody off.
+  const busy = leadBusy
+    ? board.working > 0
+      ? `Lead and ${board.working} working`
+      : "Lead working"
+    : board.working > 0
+      ? `${board.working} working`
+      : null;
 
   const [opened, openJob] = useOpenJob();
   const decision = board.needsYou.find((entry) => jobOf(entry) === opened) ?? null;
@@ -178,11 +187,9 @@ function ProjectFactory(props: {
             role="status"
             className="hidden min-w-0 truncate text-sm text-muted-foreground lg:block"
           >
-            {board.working > 0 ? (
-              <span className="text-info-foreground">{board.working} working</span>
-            ) : null}
+            {busy ? <span className="text-info-foreground">{busy}</span> : null}
             {paused ? (
-              <span className={cn(board.working > 0 && "ms-3")}>Paused. Nothing new starts.</span>
+              <span className={cn(busy && "ms-3")}>Paused. Nothing new starts.</span>
             ) : null}
           </p>
           <Button

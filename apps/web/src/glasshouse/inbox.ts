@@ -54,6 +54,27 @@ const TASK_KINDS: Readonly<Record<string, DecisionKind>> = {
   // Installs from before the current statuses.
   "needs review": "check",
 };
+/** A worker that was just handed a job has this long to start on it. */
+const HANDOVER = 60_000;
+
+/**
+ * A job still marked as worked on after its worker was cut off, such as when the app closed.
+ * Nothing starts it again by itself.
+ */
+export function isAbandoned(
+  task: Pick<TaskListItem, "status" | "latestRunStatus" | "updatedAt">,
+  now: number,
+): boolean {
+  const run = task.latestRunStatus;
+  return (
+    ["in progress", "in review"].includes(status(task)) &&
+    typeof run === "string" &&
+    run !== "running" &&
+    !run.startsWith("finalizing:") &&
+    now - timeOf(task.updatedAt) > HANDOVER
+  );
+}
+
 const WAITING_STATUSES = new Set(["queued", "backlog"]);
 const ACTIVE_STATUSES = new Set(["to do", "in progress"]);
 
@@ -116,6 +137,7 @@ export function decisionsOf(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly tasks: ReadonlyArray<EnvironmentTasks>;
   readonly projects: ReadonlyArray<EnvironmentProject>;
+  readonly now: number;
 }): ReadonlyArray<Decision> {
   const projectTitles = new Map(
     input.projects.map((project) => [`${project.environmentId}:${project.id}`, project.title]),
@@ -140,7 +162,11 @@ export function decisionsOf(input: {
   });
   const tasks = input.tasks.flatMap(({ environmentId, tasks: all, unadded }) =>
     all.flatMap((task): ReadonlyArray<Decision> => {
-      const kind = unadded.has(task.id) ? "check" : TASK_KINDS[status(task)];
+      const kind = unadded.has(task.id)
+        ? "check"
+        : isAbandoned(task, input.now)
+          ? "stopped"
+          : TASK_KINDS[status(task)];
       if (kind === undefined || task.archivedAt !== null || task.audience === "person") return [];
       return [
         {
