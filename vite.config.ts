@@ -1216,9 +1216,9 @@ export default defineConfig({
         rules: { "t3code/no-untranslated-copy": "error" },
       },
       {
-        // Glasshouse is a personal layer: English-only copy and its own CSS classes in glasshouse.css.
+        // Project X's own screens: English-only copy.
         files: ["apps/web/src/glasshouse/**"],
-        rules: { "t3code/no-untranslated-copy": "off", "shadcn/no-unknown-classes": "off" },
+        rules: { "t3code/no-untranslated-copy": "off" },
       },
       {
         // React Compiler owns memoization; upstream rules do not ban redundant useMemo/useCallback.

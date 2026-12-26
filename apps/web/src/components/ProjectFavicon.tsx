@@ -13,6 +13,8 @@ import { projectFaviconUrlAtom, refreshProjectFaviconUrl } from "../state/assets
 import { deriveProjectIdentity } from "../projectIdentity";
 import { projectIconColorClassName } from "../projectIconColors";
 import { ProjectMonogram } from "./ProjectMonogram";
+import { showsTitleEmoji } from "../glasshouse/showsTitleEmoji";
+import { TitleEmoji } from "../glasshouse/TitleEmoji";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { cn } from "~/lib/utils";
 
@@ -83,6 +85,15 @@ function renderExplicitProjectIcon(
 export function ProjectFavicon(input: ProjectFaviconProps) {
   const explicit = renderExplicitProjectIcon(input.project.projectIcon, input.className);
   if (explicit !== null) return explicit;
+  // Project X: a project with no icon of its own choosing gets the emoji for its name.
+  if (showsTitleEmoji()) {
+    return (
+      <TitleEmoji
+        title={input.monogramTitle ?? input.project.title ?? ""}
+        className={cn("size-3.5", input.className)}
+      />
+    );
+  }
   if (input.defer) return <DeferredAutomaticProjectFavicon {...input} />;
   return <AutomaticProjectFavicon {...input} />;
 }

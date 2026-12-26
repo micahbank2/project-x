@@ -35,6 +35,10 @@
       "types": "./src/bots/Bots.tsx",
       "import": "./src/bots/Bots.tsx"
     },
+    "./environment": {
+      "types": "./src/environmentApi.ts",
+      "import": "./src/environmentApi.ts"
+    },
     "./openTask": {
       "types": "./src/ui/openTask.ts",
       "import": "./src/ui/openTask.ts"

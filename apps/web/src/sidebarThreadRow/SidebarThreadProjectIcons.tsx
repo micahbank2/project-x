@@ -7,6 +7,9 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip"
 import { NoProjectIcon, ProjectRowIcon } from "../sidebarProjects/sidebarProjectIcons";
 import { useProjects, useServerConfigs } from "../state/entities";
 import type { SidebarThreadSummary } from "../types";
+import { showsTitleEmoji } from "../glasshouse/showsTitleEmoji";
+import { TitleEmoji } from "../glasshouse/TitleEmoji";
+import { SIDEBAR_ICON_SIZE } from "../sidebarMetrics/sidebarMetrics";
 import { useSidebarProjectScope } from "../sidebarProjects/sidebarProjectScope";
 import { resolveThreadProjectIconStack } from "@t3tools/client-runtime/thread-project-icons";
 
@@ -33,7 +36,10 @@ function projectIndex(projects: ReadonlyArray<EnvironmentProject>) {
  * project-scoped list hides the icons, as V1's filtered list did.
  */
 export const SidebarThreadProjectIcons = memo(function SidebarThreadProjectIcons(props: {
-  readonly thread: Pick<SidebarThreadSummary, "environmentId" | "linkedProjectIds">;
+  readonly thread: Pick<SidebarThreadSummary, "environmentId" | "linkedProjectIds"> & {
+    /** Project X: the emoji fits the chat's own name. A draft has none yet and shows its projects. */
+    readonly title?: string;
+  };
   readonly project: EnvironmentProject | null;
 }) {
   const { environmentId, linkedProjectIds } = props.thread;
@@ -53,6 +59,19 @@ export const SidebarThreadProjectIcons = memo(function SidebarThreadProjectIcons
     });
   })();
 
+  if (props.thread.title && showsTitleEmoji()) {
+    const names = stack.allProjects.map((project) => project.title).join(", ") || gt`No project`;
+    return (
+      <Tooltip>
+        <TooltipTrigger render={<span role="img" aria-label={names} className="flex shrink-0" />}>
+          <TitleEmoji title={props.thread.title} className={SIDEBAR_ICON_SIZE} />
+        </TooltipTrigger>
+        <TooltipPopup side="top" className="max-w-80 whitespace-normal">
+          {names}
+        </TooltipPopup>
+      </Tooltip>
+    );
+  }
   if (isProjectScoped) return null;
   if (stack.showScratchIcon) {
     return (

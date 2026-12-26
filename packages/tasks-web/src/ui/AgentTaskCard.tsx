@@ -18,6 +18,8 @@ import {
   TooltipTrigger,
 } from "../../../../apps/web/src/components/ui/tooltip.tsx";
 import { cn } from "../../../../apps/web/src/lib/utils.ts";
+import { showsTitleEmoji } from "../../../../apps/web/src/glasshouse/showsTitleEmoji.ts";
+import { TitleEmoji } from "../../../../apps/web/src/glasshouse/TitleEmoji.tsx";
 import { projectIconColorClassName } from "../../../../apps/web/src/projectIconColors.ts";
 import {
   RunCountNumbers,
@@ -46,6 +48,8 @@ const TILE_SIZE = "size-7 sm:size-6";
 export function ProjectTile(props: {
   readonly project: TasksWebProject | null;
   readonly name: string | null;
+  /** Project X: the task's name, whose emoji shows in place of the project's icon. */
+  readonly taskTitle?: string;
 }) {
   const gt = useGT();
   const favicon = props.project?.favicon ?? null;
@@ -54,7 +58,9 @@ export function ProjectTile(props: {
   const icon = favicon?.projectIcon;
   const frame = cn("grid place-items-center rounded-md", TILE_SIZE);
   let tile: ReactNode;
-  if (favicon === null || inbox) {
+  if (props.taskTitle && showsTitleEmoji()) {
+    tile = <TitleEmoji title={props.taskTitle} className={TILE_SIZE} />;
+  } else if (favicon === null || inbox) {
     tile = (
       <span className={cn(frame, "bg-foreground/8 text-muted-foreground")}>
         {inbox ? <InboxIcon className="size-4" /> : <FolderIcon className="size-4" />}
@@ -187,7 +193,7 @@ export function AgentTaskCard(props: {
       }}
     >
       {props.showProject === false ? null : (
-        <ProjectTile project={props.project} name={task.projectName} />
+        <ProjectTile project={props.project} name={task.projectName} taskTitle={task.title} />
       )}
       <div className="col-[-2/-1] row-start-1 min-w-0 self-center" data-card-content="">
         <button
