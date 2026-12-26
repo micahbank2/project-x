@@ -11,6 +11,7 @@ import {
   type EnvironmentTasks,
 } from "./inbox";
 import { titleEmoji } from "./emojiForTitle";
+import { hasEarlierInstructions, LEAD_INSTRUCTIONS } from "./leadInstructions";
 
 type Task = EnvironmentTasks["tasks"][number];
 const environmentId = "env" as EnvironmentId;
@@ -104,4 +105,9 @@ describe("titleEmoji", () => {
     expect(titleEmoji("zzyzx")).toBe(titleEmoji("zzyzx"));
     expect(titleEmoji("")).not.toBe("");
   });
+});
+
+it("never takes the current lead instructions, or edited ones, for an earlier version", () => {
+  expect(hasEarlierInstructions(LEAD_INSTRUCTIONS)).toBe(false);
+  expect(hasEarlierInstructions("Help me sell bikes.")).toBe(false);
 });

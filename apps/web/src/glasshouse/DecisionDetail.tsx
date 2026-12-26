@@ -560,6 +560,36 @@ const TRY_AGAIN =
 const newestRun = <Run extends { readonly startedAt: string }>(runs: ReadonlyArray<Run>) =>
   runs.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
 
+const NOTE_START = 280;
+
+/** What the worker wrote. Beside a finished page a long note starts short. */
+function WorkerNote(props: { readonly text: string; readonly short: boolean }) {
+  const [all, setAll] = useState(false);
+  const [first = ""] = props.text.split(/\n{2,}/);
+  const cut = props.short && !all && props.text.length > NOTE_START;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="max-h-96 overflow-auto rounded-xl border border-border bg-card p-3">
+        <AssistantMessageMarkdown
+          text={cut ? first : props.text}
+          cwd={undefined}
+          className="text-sm"
+        />
+      </div>
+      {cut && first !== props.text ? (
+        <Button
+          size="sm"
+          variant="ghost-muted"
+          className="-ms-2.5 self-start"
+          onClick={() => setAll(true)}
+        >
+          Read the whole note
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /* A worker's task: a question, something in the way, or finished work */
 
 function TaskDecision(
@@ -654,6 +684,14 @@ function TaskDecision(
       );
     }, "That didn't save. Try again.");
 
+  const note = output ? (
+    <WorkerNote text={output} short={checking} />
+  ) : crash && decision.kind === "stopped" ? null : (
+    <p className="text-muted-foreground">
+      The worker left no note. Open the chat to see what happened.
+    </p>
+  );
+
   return (
     <Frame
       {...props}
@@ -670,33 +708,22 @@ function TaskDecision(
             : "This job stays where it is. Your other work keeps going."
       }
     >
-      {output ? (
-        <div className="max-h-96 overflow-auto rounded-xl border border-border bg-card p-3">
-          <AssistantMessageMarkdown text={output} cwd={undefined} className="text-sm" />
-        </div>
-      ) : crash && decision.kind === "stopped" ? null : (
-        <p className="text-muted-foreground">
-          The worker left no note. Open the chat to see what happened.
-        </p>
-      )}
+      {checking ? null : note}
       {crash && decision.kind === "stopped" ? (
         <p className="text-muted-foreground">What went wrong: {crash}</p>
       ) : null}
       {checking ? (
         <>
-          {copy?.type === "ready" ? (
-            <>
-              {copy.page && pageThread ? (
-                <SeeIt
-                  environmentId={environmentId}
-                  threadId={pageThread}
-                  page={copy.page}
-                  title={task.title}
-                />
-              ) : null}
-              <ChangedFiles files={copy.files} />
-            </>
+          {copy?.type === "ready" && copy.page && pageThread ? (
+            <SeeIt
+              environmentId={environmentId}
+              threadId={pageThread}
+              page={copy.page}
+              title={task.title}
+            />
           ) : null}
+          {note}
+          {copy?.type === "ready" ? <ChangedFiles files={copy.files} /> : null}
           {copy?.type === "clash" ? (
             <>
               <Clash files={copy.clashes} />

@@ -5,7 +5,7 @@ import { type Bot, defaultBotAppearance, TaskAgentId } from "@t3tools/tasks-cont
 import { botsChanged, useBotSectionLists } from "@t3tools/tasks-web/botData";
 import { readTasksWebAccess, readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import {
@@ -31,7 +31,7 @@ import { useEnvironmentProviders } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
 import { vcsEnvironment } from "../state/vcs";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { LEAD_INSTRUCTIONS, LEAD_ROLE } from "./leadInstructions";
+import { hasEarlierInstructions, LEAD_INSTRUCTIONS, LEAD_ROLE } from "./leadInstructions";
 import { TitleEmoji } from "./TitleEmoji";
 
 const isLead = (bot: Bot) =>
@@ -51,10 +51,35 @@ function withoutCopies(
     : null;
 }
 
+const updating = new Set<string>();
+
+/** Gives leads that nobody edited this version's instructions. */
+function useCurrentInstructions(lists: ReturnType<typeof useBotSectionLists>) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves to the computer the lead lives on, once per lead
+  useEffect(() => {
+    for (const { environmentId, bots } of lists)
+      for (const { agent, projectId, allowedProjectIds } of bots) {
+        if (!hasEarlierInstructions(agent.config.instructions) || updating.has(agent.id)) continue;
+        if (!readTasksWebAccess(environmentId).canMutateAgents) continue;
+        updating.add(agent.id);
+        readTasksWebClient(environmentId)
+          .bots.save({
+            id: agent.id,
+            projectId,
+            allowedProjectIds,
+            name: agent.name,
+            config: { ...agent.config, instructions: LEAD_INSTRUCTIONS },
+          })
+          .then(botsChanged, () => updating.delete(agent.id));
+      }
+  }, [lists]);
+}
+
 /** Offers a lead for the projects that have none. Gone once every project has one. */
 export function SetUpLead() {
   const projects = useProjects();
   const lists = useBotSectionLists([...new Set(projects.map((project) => project.environmentId))]);
+  useCurrentInstructions(lists);
   const [open, setOpen] = useState(false);
   // A computer whose bots did not load may have a lead already, so it offers none.
   const without = projects.filter((project) => {
