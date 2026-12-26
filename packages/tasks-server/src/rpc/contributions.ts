@@ -18,7 +18,11 @@ import {
   taskKindAudienceError,
   type TaskAutomation,
 } from "@t3tools/tasks-contracts/v1";
-import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  type ProjectId,
+} from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -39,6 +43,7 @@ import {
   normalizeAutomationTemplate,
 } from "../automations/automationWrites.ts";
 import { BotService } from "../bots/BotService.ts";
+import { PausedProjects } from "../factory/PausedProjects.ts";
 import { JobCopies } from "../jobCopies/JobCopies.ts";
 import { Sites } from "../sites/Sites.ts";
 import { InboxProject } from "../inbox/InboxProject.ts";
@@ -427,6 +432,15 @@ export const TASKS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     ),
 });
 
+/** What waited during a pause starts by the same rules as after a restart. */
+const startWaitingJobs = Effect.fn("startWaitingJobs")(function* (projectId: ProjectId) {
+  const repository = yield* TaskRepository;
+  const taskAgents = yield* TaskAgentService;
+  for (const agent of yield* repository.listAllAgents())
+    if (agent.projectId === null || agent.projectId === projectId)
+      yield* taskAgents.scheduleAgentChanged({ agent, reason: "upserted" });
+});
+
 const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
   id: "task-agents-rpc-v1",
   ownerId: OWNER_ID,
@@ -448,6 +462,8 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     [TASK_AGENTS_RPC_METHODS.sitePut]: operate,
     [TASK_AGENTS_RPC_METHODS.siteRemove]: operate,
     [TASK_AGENTS_RPC_METHODS.siteKeep]: operate,
+    [TASK_AGENTS_RPC_METHODS.pausedProjects]: read,
+    [TASK_AGENTS_RPC_METHODS.pauseProject]: operate,
   },
   handlers: () =>
     TaskAgentsRpcGroup.toLayer(
@@ -567,6 +583,20 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
           Effect.flatMap(Sites, (sites) => sites.remove(projectId)),
         [TASK_AGENTS_RPC_METHODS.siteKeep]: (input) =>
           Effect.flatMap(Sites, (sites) => sites.keep(input)),
+        [TASK_AGENTS_RPC_METHODS.pausedProjects]: () =>
+          PausedProjects.pipe(
+            Effect.flatMap((paused) => paused.list),
+            Effect.map((projectIds) => ({ projectIds })),
+          ),
+        [TASK_AGENTS_RPC_METHODS.pauseProject]: (input) =>
+          asTaskRpc(
+            Effect.gen(function* () {
+              const paused = yield* PausedProjects;
+              yield* paused.set(input.projectId, input.paused);
+              if (!input.paused) yield* startWaitingJobs(input.projectId);
+              return { projectIds: yield* paused.list };
+            }),
+          ),
       }),
     ),
 });

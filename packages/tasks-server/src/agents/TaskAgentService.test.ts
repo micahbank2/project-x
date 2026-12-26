@@ -36,6 +36,7 @@ import type { ThreadManagementSendInput } from "../../../../apps/server/src/orch
 import * as ServerSettings from "../../../../apps/server/src/serverSettings.ts";
 import { handOffAgents, handOffPatch } from "../../../tasks-web/src/planner/logic/handOff.ts";
 import { AllChatsInstructionsLive } from "../persistence/AllChatsInstructions.ts";
+import { PausedProjects } from "../factory/PausedProjects.ts";
 import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts";
 import { TaskRepository, type TaskRepositoryShape } from "../persistence/TaskRepository.ts";
 import {
@@ -302,6 +303,7 @@ async function firstTurn(input: {
     readonly projectId: string | null;
     readonly text: string;
   }>;
+  readonly pausedProjects?: ReadonlyArray<string>;
 }): Promise<string | undefined> {
   const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "upcomputer-run-prompt-"));
   try {
@@ -356,6 +358,10 @@ async function firstTurn(input: {
         Layer.mergeAll(
           store,
           Layer.succeed(TaskRepository, repository),
+          Layer.succeed(PausedProjects, {
+            list: Effect.succeed(input.pausedProjects ?? []),
+            set: () => Effect.void,
+          }),
           Layer.succeed(ThreadManagementService, {
             dispatch: (_command: OrchestrationV2ServerCommand) => Effect.succeed({}),
             sendToThread: (input: ThreadManagementSendInput) =>
@@ -403,6 +409,11 @@ test("a run prompt gets the global taskExecution plus its project's, from real s
     turn,
   );
   NodeAssert.ok(!turn?.includes("Other project rule."));
+});
+
+test("a paused project starts no job, and other projects go on", async () => {
+  NodeAssert.equal(await firstTurn({ pausedProjects: ["project-1"] }), undefined);
+  NodeAssert.notEqual(await firstTurn({ pausedProjects: ["project-other"] }), undefined);
 });
 
 function taskEvent(kind: string, payload: unknown, createdAt: string): TaskEvent {

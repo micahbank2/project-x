@@ -32,6 +32,7 @@ import {
   ThreadManagementService,
   type RestartContinuationGate,
 } from "../../../../apps/server/src/extensionApi.ts";
+import { PausedProjects } from "../factory/PausedProjects.ts";
 import { JobCopies, type JobCopy } from "../jobCopies/JobCopies.ts";
 import { jobCopySection } from "../jobCopies/jobCopyPrompt.ts";
 import { retryOperational } from "../retryOperational.ts";
@@ -530,6 +531,7 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagementService;
   const projects = yield* ProjectStoreV2;
   const jobCopies = yield* JobCopies;
+  const pausedProjects = yield* PausedProjects;
   const crypto = yield* SecureRandom.SecureRandom;
   const recordFirstUse = yield* makeFirstUseRecorder;
   const recordRunFinished = yield* makeAgentRunFinishedRecorder(repository);
@@ -1170,6 +1172,11 @@ const make = Effect.gen(function* () {
       );
       return;
     }
+    // After the permission check, so a refusal is recorded the same with or without a pause.
+    const paused = yield* pausedProjects.list.pipe(
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+    if (paused.includes(task.projectId)) return;
 
     const timestamp = yield* now;
     const settings = yield* runPromptSettings(task);

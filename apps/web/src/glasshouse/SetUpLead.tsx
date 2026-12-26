@@ -27,7 +27,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { hasEarlierInstructions, LEAD_INSTRUCTIONS, LEAD_ROLE } from "./leadInstructions";
 import { isRealProject, projectKey, ProjectPicker } from "./ProjectPicker";
 
-const isLead = (bot: Bot) =>
+export const isLead = (bot: Bot) =>
   bot.agent.config.role === LEAD_ROLE || bot.agent.name.trim().toLowerCase() === "lead";
 
 /** Why jobs in this project would get no copy of their own, and so change the app right away. */
@@ -98,9 +98,11 @@ export function SetUpLead() {
   );
 }
 
-function LeadForm(props: {
+export function LeadForm(props: {
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly onClose: () => void;
+  /** Set where the new lead's chat shows on the same page. */
+  readonly stay?: boolean;
 }) {
   // The new lead takes its project off the list before its chat opens, so the choice is kept.
   const [projects] = useState(props.projects);
@@ -142,6 +144,7 @@ function LeadForm(props: {
       if (!(await waitForThreadShell(chat)))
         throw new Error("Your lead is ready. Open it under Bots in the sidebar.");
       props.onClose();
+      if (props.stay) return;
       void navigate({
         to: "/$environmentId/$threadId",
         params: buildThreadRouteParams(chat),

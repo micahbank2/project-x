@@ -1,8 +1,8 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, CheckIcon, Undo2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { SidebarInset } from "../components/ui/sidebar";
@@ -19,19 +19,8 @@ import { SetUpLead } from "./SetUpLead";
 import { bringBack, isPutAside, putAside, tomorrowMorning, usePutAside } from "./putAside";
 import { TitleEmoji } from "./TitleEmoji";
 import { formatAgo } from "./time";
+import { useNow } from "./useNow";
 import { useWorkerTasks } from "./useWorkerTasks";
-
-const MINUTE = 60_000;
-
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a clock for "3m" labels and rows due back
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), MINUTE);
-    return () => window.clearInterval(id);
-  }, []);
-  return now;
-}
 
 const SETTLED_HOLD = 20_000;
 
@@ -83,11 +72,17 @@ interface Notice {
 export function HomePage() {
   const navigate = useNavigate();
   const { decisions, loading, failed } = useDecisions();
-  const [selected, setSelected] = useState<string | null>(null);
+  // The Factory links to one decision.
+  const linked = useLocation({
+    select: (location) => (location.search as { readonly decision?: unknown }).decision,
+  });
+  const [selected, setSelected] = useState<string | null>(
+    typeof linked === "string" ? linked : null,
+  );
   const [settled, settle] = useJustSettled();
   const [notice, setNotice] = useState<Notice | null>(null);
   // On a narrow window the question covers the list once a row is opened.
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(typeof linked === "string");
 
   const shown = decisions.filter((decision) => !settled.has(decision.key));
   const current = shown.find((decision) => decision.key === selected) ?? shown[0] ?? null;

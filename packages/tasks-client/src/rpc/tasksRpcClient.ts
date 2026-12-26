@@ -120,6 +120,8 @@ export interface TasksWebRpcClient {
     readonly sitePut: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.sitePut>;
     readonly siteRemove: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteRemove>;
     readonly siteKeep: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteKeep>;
+    readonly pausedProjects: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.pausedProjects>;
+    readonly pauseProject: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.pauseProject>;
   };
   readonly automations: {
     readonly upsert: RpcUnaryMethod<typeof TASK_AUTOMATIONS_RPC_METHODS.upsert>;
@@ -425,6 +427,20 @@ export function createTasksWebRpcClient(
         request("agents.siteRemove", "canMutateAgents", TASK_AGENTS_RPC_METHODS.siteRemove, input),
       siteKeep: (input) =>
         request("agents.siteKeep", "canMutateAgents", TASK_AGENTS_RPC_METHODS.siteKeep, input),
+      pausedProjects: (input) =>
+        request(
+          "agents.pausedProjects",
+          "canReadAgents",
+          TASK_AGENTS_RPC_METHODS.pausedProjects,
+          input,
+        ),
+      pauseProject: (input) =>
+        request(
+          "agents.pauseProject",
+          "canMutateAgents",
+          TASK_AGENTS_RPC_METHODS.pauseProject,
+          input,
+        ),
     },
     automations: {
       upsert: (input) =>

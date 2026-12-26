@@ -1,4 +1,4 @@
-import { CalendarClockIcon, ListTodoIcon } from "lucide-react";
+import { CalendarClockIcon, FactoryIcon, ListTodoIcon } from "lucide-react";
 
 import {
   ToggleGroup,
@@ -10,7 +10,7 @@ import { HeaderSwitchLabel } from "../planner/ui/HeaderSwitchLabel.tsx";
 
 /**
  * Tasks / Automations: what the Tasks page lists. Automations are the agents' routines: each creates agent tasks on
- * a schedule, and those tasks show under Tasks.
+ * a schedule, and those tasks show under Tasks. Project X adds Factory: one project's work, live.
  */
 export function TableSectionSwitch(props: {
   readonly value: TableSection;
@@ -24,7 +24,7 @@ export function TableSectionSwitch(props: {
       value={[props.value]}
       onValueChange={(value) => {
         const next = value[0];
-        if (next === "tasks" || next === "automations") props.onChange(next);
+        if (next === "tasks" || next === "automations" || next === "factory") props.onChange(next);
       }}
     >
       <ToggleGroupItem value="tasks" aria-label={gt`Tasks`} data-track="tasks.section.tasks">
@@ -40,6 +40,9 @@ export function TableSectionSwitch(props: {
           label={gt`Automations`}
           compactBelow="workersHeader"
         />
+      </ToggleGroupItem>
+      <ToggleGroupItem value="factory" aria-label="Factory" data-track="tasks.section.factory">
+        <HeaderSwitchLabel icon={FactoryIcon} label="Factory" compactBelow="workersHeader" />
       </ToggleGroupItem>
     </ToggleGroup>
   );

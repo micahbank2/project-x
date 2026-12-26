@@ -121,8 +121,8 @@ export function useStoredPlannerKind() {
   return useLocalStorage<PlannerKind, PlannerKind>(PLANNER_KIND_KEY, "task", PlannerKindSchema);
 }
 
-const TableSectionSchema = Schema.Literals(["tasks", "automations"]);
-/** What the Tasks page lists: the workers' tasks or the automations that create them. */
+const TableSectionSchema = Schema.Literals(["tasks", "automations", "factory"]);
+/** What the Tasks page shows: the workers' tasks, the automations that create them, or the factory. */
 export type TableSection = typeof TableSectionSchema.Type;
 
 export function useStoredTableSection() {

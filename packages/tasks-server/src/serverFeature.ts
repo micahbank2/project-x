@@ -14,6 +14,7 @@ import { TaskSourceWakeLive } from "./agents/TaskSourceWake.ts";
 import { TaskAutomationServiceLive } from "./automations/TaskAutomationService.ts";
 import { TaskToolContextResolverLive } from "./context/TaskToolContextResolver.ts";
 import { JobCopiesLive } from "./jobCopies/JobCopies.ts";
+import { PausedProjectsLive } from "./factory/PausedProjects.ts";
 import { SitesLive } from "./sites/Sites.ts";
 import { InboxProjectLive } from "./inbox/InboxProject.ts";
 import {
@@ -45,6 +46,7 @@ import { ARTIFACTS_RPC_CONTRIBUTION } from "./artifacts/contributions.ts";
 const TASKS_FEATURE_ID = "upcomputer.tasks";
 
 const taskAgentsLive = TaskAgentServiceLive.pipe(
+  Layer.provideMerge(PausedProjectsLive),
   Layer.provideMerge(JobCopiesLive.pipe(Layer.provide(VcsProcessLive))),
   Layer.provideMerge(Layer.mergeAll(TaskRepositoryLive, TaskPromptSettingsStoreLive)),
   Layer.provide(AllChatsInstructionsLive),

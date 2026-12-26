@@ -1,4 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { TaskAgent, TaskAgentRun } from "@t3tools/tasks-contracts/v1";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -10,6 +11,7 @@ import {
   whyHere,
   type EnvironmentTasks,
 } from "./inbox";
+import { boardOf, doneToday } from "./factory";
 import { titleEmoji } from "./emojiForTitle";
 import { hasEarlierInstructions, LEAD_INSTRUCTIONS } from "./leadInstructions";
 
@@ -73,6 +75,76 @@ describe("Home's order", () => {
       suggested: true,
     });
     expect(readOption("After the walk")).toEqual({ label: "After the walk", suggested: false });
+  });
+});
+
+describe("the factory", () => {
+  const projectId = "p" as ProjectId;
+  const worker = (name: string) =>
+    ({
+      id: name,
+      name,
+      enabled: true,
+      archivedAt: null,
+      projectId: null,
+      startStatuses: ["To Do"],
+      startTags: [name],
+    }) as unknown as TaskAgent;
+  const run = (taskId: string, agentId: string, completedAt: string | null) =>
+    ({
+      taskId,
+      agentId,
+      startedAt: "2026-12-25T10:00:00Z",
+      completedAt,
+    }) as unknown as TaskAgentRun;
+
+  it("puts every job in one place and says who has it", () => {
+    const tasks = [
+      task("next", "Queued", ["build"]),
+      task("free", "Queued", ["photos"]),
+      task("lost", "Queued", ["nobody"]),
+      task("now", "In Progress", ["build"]),
+      task("starting", "To Do", ["mail"]),
+      task("checked", "In Review", ["mail"]),
+      task("asks", "Needs You", ["build"]),
+      { ...task("elsewhere", "In Progress", ["build"]), projectId: "other" as ProjectId },
+    ];
+    const board = boardOf({
+      environmentId,
+      projectId,
+      tasks,
+      decisions: order(tasks),
+      workers: ["build", "photos", "mail"].map(worker),
+      runs: [
+        run("now", "build", null),
+        run("starting", "mail", null),
+        run("next", "build", "2026-12-25T09:00:00Z"),
+      ],
+    });
+    expect(
+      board.queued.map(({ task: { title }, worker: who, behind }) => [title, who, behind]),
+    ).toEqual([
+      ["next", "build", true],
+      ["free", "photos", false],
+      ["lost", null, false],
+    ]);
+    expect(board.building.map((card) => card.task.title)).toEqual(["now", "starting"]);
+    expect(board.checking.map((card) => card.task.title)).toEqual(["checked"]);
+    expect(board.needsYou.map((decision) => decision.title)).toEqual(["asks"]);
+    expect(board.working).toBe(2);
+  });
+
+  it("counts a job as done today only once its work is in the project", () => {
+    const now = new Date(2026, 11, 25, 18).getTime();
+    const at = (id: string, day: number, hour: number) => ({
+      ...task(id, "Done", []),
+      triggerChangedAt: new Date(2026, 11, day, hour).toISOString(),
+    });
+    const tasks = [at("early", 25, 1), at("late", 25, 17), at("before", 24, 23), at("kept", 25, 9)];
+    expect(doneToday(tasks, new Set([tasks[3]!.id]), now).map(({ id }) => id)).toEqual([
+      "late",
+      "early",
+    ]);
   });
 });
 

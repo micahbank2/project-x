@@ -16,12 +16,44 @@ export const projectKey = (project: Pick<EnvironmentProject, "environmentId" | "
 export const isRealProject = (project: Pick<EnvironmentProject, "workspaceRoot">) =>
   !/[/\\]tasks-inbox[/\\]?$/.test(project.workspaceRoot);
 
-export function ProjectPicker(props: {
+interface ProjectChoice {
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly project: EnvironmentProject;
-  readonly disabled: boolean;
   readonly onPick: (key: string) => void;
-}) {
+}
+
+/** The project select of a page header. */
+export function HeaderProjectSelect({ projects, project, onPick }: ProjectChoice) {
+  return (
+    <Select
+      value={projectKey(project)}
+      onValueChange={(value) => {
+        if (value !== null) onPick(value);
+      }}
+    >
+      <SelectTrigger size="sm" className="w-44 min-w-16 shrink" aria-label="Project">
+        <SelectValue>
+          <ProjectName title={project.title} />
+        </SelectValue>
+      </SelectTrigger>
+      <ProjectOptions projects={projects} />
+    </Select>
+  );
+}
+
+function ProjectOptions(props: { readonly projects: ReadonlyArray<EnvironmentProject> }) {
+  return (
+    <SelectPopup>
+      {props.projects.map((entry) => (
+        <SelectItem key={projectKey(entry)} value={projectKey(entry)}>
+          <ProjectName title={entry.title} />
+        </SelectItem>
+      ))}
+    </SelectPopup>
+  );
+}
+
+export function ProjectPicker(props: ProjectChoice & { readonly disabled: boolean }) {
   const { projects, project } = props;
   return (
     <div className="flex flex-col gap-1.5">
@@ -37,13 +69,7 @@ export function ProjectPicker(props: {
             <ProjectName title={project.title} />
           </SelectValue>
         </SelectTrigger>
-        <SelectPopup>
-          {projects.map((entry) => (
-            <SelectItem key={projectKey(entry)} value={projectKey(entry)}>
-              <ProjectName title={entry.title} />
-            </SelectItem>
-          ))}
-        </SelectPopup>
+        <ProjectOptions projects={projects} />
       </Select>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { useCanGoBack, useLocation, useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId } from "@t3tools/contracts";
 
@@ -17,6 +17,12 @@ import { useTasksWorkspaceData } from "./useWorkspaceData.ts";
 import { usePagesProjectFilter } from "./usePagesProjectFilter.ts";
 import { ProjectFilterSelect } from "./ProjectFilterSelect.tsx";
 import { useTasksPageFilters } from "./pageFilters.ts";
+
+const FactoryView = lazy(() =>
+  import("../../../../apps/web/src/glasshouse/FactoryView.tsx").then((module) => ({
+    default: module.FactoryView,
+  })),
+);
 
 /**
  * /tasks lists the workers' tasks of every environment, or the automations that create them.
@@ -53,6 +59,12 @@ export default function TasksRoute() {
   );
   if (oldPlannerLink && !hasTask) return null;
   const viewSwitch = <TableSectionSwitch value={section} onChange={setSection} />;
+  if (section === "factory")
+    return (
+      <Suspense fallback={null}>
+        <FactoryView viewSwitch={viewSwitch} />
+      </Suspense>
+    );
   return section === "automations" ? (
     <AutomationsRoute viewSwitch={viewSwitch} onOpenInPlanner={openInPlanner} />
   ) : (
