@@ -35,6 +35,10 @@
       "types": "./src/bots/Bots.tsx",
       "import": "./src/bots/Bots.tsx"
     },
+    "./botData": {
+      "types": "./src/bots/botData.tsx",
+      "import": "./src/bots/botData.tsx"
+    },
     "./environment": {
       "types": "./src/environmentApi.ts",
       "import": "./src/environmentApi.ts"

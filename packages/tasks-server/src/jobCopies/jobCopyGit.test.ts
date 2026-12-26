@@ -86,7 +86,7 @@ it.layer(NodeServices.layer)("a job's own copy", (it) => {
         assert.deepEqual(yield* jobs.waiting(root), [TASK]);
         assert.equal(file(root, "page.txt").read(), LINES.join("\n"));
 
-        const seen = yield* jobs.look(root, TASK);
+        const seen = yield* jobs.look(root, TASK, true);
         assert.deepEqual(seen, {
           type: "ready",
           newer: null,
@@ -174,6 +174,32 @@ it.layer(NodeServices.layer)("a job's own copy", (it) => {
     }),
   );
 
+  it.effect("shows finished work together with what the project gained meanwhile", () =>
+    Effect.gen(function* () {
+      const { root, jobs, copy, file } = yield* setUp();
+      const path = yield* copy();
+      file(path, "page.txt").write(change(0, "ONE"));
+      git(path, ["commit", "-am", "job"]);
+      file(root, "page.txt").write(change(8, "NINE"));
+      file(root, "added.txt").write("added");
+      const both = change(0, "ONE").replace("nine", "NINE");
+
+      // A worker that is still writing keeps its copy as it left it.
+      yield* jobs.look(root, TASK, false);
+      assert.equal(file(path, "page.txt").read(), change(0, "ONE"));
+
+      const only = [{ path: "page.txt", added: 1, removed: 1 }];
+      assert.deepEqual((yield* jobs.look(root, TASK, true)).files, only);
+      assert.equal(file(path, "page.txt").read(), both);
+      assert.equal(file(path, "added.txt").read(), "added");
+      assert.equal(file(root, "page.txt").read(), change(8, "NINE"));
+      assert.deepEqual((yield* jobs.look(root, TASK, true)).files, only);
+      assert.deepEqual(yield* jobs.waiting(root), [TASK]);
+      assert.isTrue((yield* jobs.add(root, TASK, "Booking page")).added);
+      assert.equal(file(root, "page.txt").read(), both);
+    }),
+  );
+
   it.effect("sees a same-length edit made in the second Git last looked", () =>
     Effect.gen(function* () {
       const { root, jobs, copy, file } = yield* setUp();
@@ -202,7 +228,7 @@ it.layer(NodeServices.layer)("a job's own copy", (it) => {
       const path = yield* copy();
       const pageAfter = Effect.fn("pageAfter")(function* (name: string, text: string) {
         file(path, name).write(text);
-        const { page } = yield* jobs.look(root, TASK);
+        const { page } = yield* jobs.look(root, TASK, true);
         return page === null ? null : NodePath.relative(NodeFS.realpathSync(path), page.path);
       });
       assert.isNull(yield* pageAfter("notes.txt", "notes"));

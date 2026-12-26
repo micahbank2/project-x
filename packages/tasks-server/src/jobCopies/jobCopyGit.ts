@@ -280,7 +280,40 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
     return null;
   });
 
-  const look = Effect.fn("jobCopyGit.look")(function* (root: string, taskId: string) {
+  /** Writes what differs between two commits into a folder. Git checks all of it before it writes. */
+  const applyBetween = Effect.fn("jobCopyGit.applyBetween")(function* (
+    folder: string,
+    from: string,
+    to: string,
+  ) {
+    const temporary = yield* fileSystem.makeTempDirectoryScoped({ prefix: "project-x-job-" });
+    const patch = path.join(temporary, "work.patch");
+    yield* run(folder, ["diff", "--binary", "--no-renames", `--output=${patch}`, from, to]);
+    yield* run(folder, ["apply", "--whitespace=nowarn", patch]);
+  }, Effect.scoped);
+
+  /**
+   * Brings what the project gained since into the copy, so the page shown from it is the one the
+   * person gets. Only for a copy no worker is writing in.
+   */
+  const catchUp = Effect.fn("jobCopyGit.catchUp")(function* (
+    root: string,
+    taskId: string,
+    folder: string,
+    compared: { readonly ours: string; readonly tip: string; readonly tree: string },
+  ) {
+    if ((yield* treeOf(root, compared.tip)) === compared.tree) return;
+    yield* applyBetween(folder, compared.tip, compared.tree);
+    yield* setRef(root, jobRef(taskId, "tip"), yield* snapshot(folder));
+    yield* setRef(root, jobRef(taskId, "base"), compared.ours);
+    yield* dropRef(root, jobRef(taskId, "offered"));
+  });
+
+  const look = Effect.fn("jobCopyGit.look")(function* (
+    root: string,
+    taskId: string,
+    idle: boolean,
+  ) {
     const folder = yield* save(root, taskId);
     const compared = yield* compare(root, taskId);
     if (compared === null) return NOTHING;
@@ -288,8 +321,10 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
       yield* setRef(root, jobRef(taskId, "offered"), compared.ours);
       return clashOf(taskId, compared.clashes);
     }
-    const files = yield* filesBetween(root, compared.ours, compared.tree);
-    if (files.length > 0)
+    const { ours, tip, tree } = compared;
+    const files = yield* filesBetween(root, ours, tree);
+    if (files.length > 0) {
+      if (idle && folder !== null) yield* catchUp(root, taskId, folder, { ours, tip, tree });
       return {
         type: "ready",
         files,
@@ -297,8 +332,9 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
         newer: null,
         page: folder === null ? null : yield* pageOf(folder, files),
       } satisfies JobCopyState;
+    }
     // The project already has all of it, so nothing waits any more.
-    yield* setRef(root, jobRef(taskId, "base"), compared.tip);
+    yield* setRef(root, jobRef(taskId, "base"), tip);
     return NOTHING;
   });
 
@@ -323,16 +359,8 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
       const commit = yield* commitTree(root, tree, head, title);
       yield* run(root, ["merge", "--ff-only", "--quiet", commit]);
     } else if (files.length > 0) {
-      // The person has unsaved work, which is not ours to commit. Git checks the whole patch
-      // before it writes any of it.
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const temporary = yield* fileSystem.makeTempDirectoryScoped({ prefix: "project-x-job-" });
-          const patch = path.join(temporary, "work.patch");
-          yield* run(root, ["diff", "--binary", "--no-renames", `--output=${patch}`, ours, tree]);
-          yield* run(root, ["apply", "--whitespace=nowarn", patch]);
-        }),
-      );
+      // The person has unsaved work, which is not ours to commit.
+      yield* applyBetween(root, ours, tree);
     }
     yield* setRef(root, jobRef(taskId, "base"), tip);
     yield* dropRef(root, jobRef(taskId, "offered"));

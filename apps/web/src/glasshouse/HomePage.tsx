@@ -13,6 +13,7 @@ import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { DecisionDetail } from "./DecisionDetail";
 import { decisionGroup, decisionsOf, whyHere, type Decision, type DecisionGroup } from "./inbox";
+import { SetUpLead } from "./SetUpLead";
 import { bringBack, isPutAside, putAside, tomorrowMorning, usePutAside } from "./putAside";
 import { TitleEmoji } from "./TitleEmoji";
 import { formatAgo } from "./time";
@@ -116,7 +117,8 @@ export function HomePage() {
     <SidebarInset role="main" className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron} className="border-b border-border">
         <h1 className="shrink-0 text-sm font-medium">{title}</h1>
-        <p className="min-w-0 truncate text-sm text-muted-foreground">{line}</p>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{line}</p>
+        <SetUpLead />
       </WorkspacePageHeader>
       <div className="flex min-h-0 flex-1">
         <nav

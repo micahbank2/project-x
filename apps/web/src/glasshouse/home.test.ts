@@ -96,6 +96,8 @@ describe("titleEmoji", () => {
     ["When do people pay?", "💳"],
     ["finance-command-center", "🎛️"],
     ["🎯 Goals", "🎯"],
+    ["Add three customer reviews to the dog walking page", "⭐"],
+    ["Book a walk", "📅"],
   ])("%s", (title, emoji) => expect(titleEmoji(title)).toBe(emoji));
 
   it("always gives an unknown name the same emoji", () => {

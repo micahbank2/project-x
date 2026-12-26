@@ -30,6 +30,9 @@ const PHRASES: ReadonlyArray<readonly [string, string]> = [
   ["pull requests", "🔀"],
   ["social media", "📣"],
   ["check in", "👋"],
+  ["opening hours", "🕒"],
+  ["book a", "📅"],
+  ["book an", "📅"],
   ["new york", "🗽"],
   ["real time", "⏱️"],
   ["side bar", "🧭"],
@@ -241,6 +244,8 @@ const WEAK_TOPICS = new Set([
   "home",
   "work",
   "code",
+  "client",
+  "customer",
 ]);
 
 const cache = new Map<string, string>();

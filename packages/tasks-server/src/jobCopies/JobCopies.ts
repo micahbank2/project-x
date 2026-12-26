@@ -34,7 +34,8 @@ export interface JobCopiesShape {
   readonly prepare: (task: JobTask) => Effect.Effect<JobCopy | null, TaskError>;
   /** Keeps the copy's work when a run ends. */
   readonly save: (task: JobTask) => Effect.Effect<void>;
-  readonly look: (task: JobTask) => Effect.Effect<JobCopyState, TaskError>;
+  /** `idle`: no worker is on the job, so its copy may be brought up to date with the project. */
+  readonly look: (task: JobTask, idle: boolean) => Effect.Effect<JobCopyState, TaskError>;
   readonly add: (task: JobTask) => Effect.Effect<JobCopyAddResult, TaskError>;
   readonly waiting: Effect.Effect<ReadonlyArray<TaskId>>;
 }
@@ -139,9 +140,9 @@ const make = Effect.gen(function* () {
       inProject(task, undefined, "Couldn't save a job's copy", (root) =>
         git.save(root, task.id).pipe(Effect.asVoid),
       ).pipe(Effect.ignore),
-    look: (task) =>
+    look: (task, idle) =>
       inProject(task, NONE, "Couldn't read this job's copy of the project. Try again.", (root) =>
-        git.look(root, task.id),
+        git.look(root, task.id, idle),
       ),
     add: (task) =>
       inProject(

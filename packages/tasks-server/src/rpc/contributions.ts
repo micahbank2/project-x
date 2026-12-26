@@ -76,6 +76,12 @@ const jobTask = Effect.fn("jobTask")(function* (id: TaskId) {
   return task.value;
 });
 
+const workerIsBusy = Effect.fn("workerIsBusy")(function* (taskId: TaskId) {
+  const repository = yield* TaskRepository;
+  const runs = yield* repository.searchAgentRuns({ taskId, limit: 50 });
+  return runs.some((run) => run.completedAt === null);
+});
+
 export const TASKS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
   id: "tasks-rpc-v1",
   ownerId: OWNER_ID,
@@ -532,17 +538,16 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
           asTaskRpc(
             Effect.gen(function* () {
               const copies = yield* JobCopies;
-              return yield* copies.look(yield* jobTask(input.taskId));
+              const task = yield* jobTask(input.taskId);
+              return yield* copies.look(task, !(yield* workerIsBusy(task.id)));
             }),
           ),
         [TASK_AGENTS_RPC_METHODS.copyAdd]: (input) =>
           asTaskRpc(
             Effect.gen(function* () {
-              const repository = yield* TaskRepository;
               const copies = yield* JobCopies;
               const task = yield* jobTask(input.taskId);
-              const runs = yield* repository.searchAgentRuns({ taskId: task.id, limit: 50 });
-              if (runs.some((run) => run.completedAt === null))
+              if (yield* workerIsBusy(task.id))
                 return yield* taskError(
                   "A worker is still busy with this job. Add it when the worker is done.",
                 );
