@@ -55,6 +55,7 @@ import {
   TaskScheduleUpdateInput,
   TaskScheduleWriteResult,
 } from "./schedule.ts";
+import { SiteInput, SiteKeepInput, SitePutInput, SiteState } from "./sites.ts";
 import { JobCopyAddResult, JobCopyInput, JobCopyState, JobCopyWaitingResult } from "./jobCopies.ts";
 import {
   TaskResponse,
@@ -180,6 +181,10 @@ export const TASK_AGENTS_RPC_METHODS = {
   copiesWaiting: `${TASK_AGENTS_RPC_NAMESPACE}.copiesWaiting`,
   copyLook: `${TASK_AGENTS_RPC_NAMESPACE}.copyLook`,
   copyAdd: `${TASK_AGENTS_RPC_NAMESPACE}.copyAdd`,
+  siteLook: `${TASK_AGENTS_RPC_NAMESPACE}.siteLook`,
+  sitePut: `${TASK_AGENTS_RPC_NAMESPACE}.sitePut`,
+  siteRemove: `${TASK_AGENTS_RPC_NAMESPACE}.siteRemove`,
+  siteKeep: `${TASK_AGENTS_RPC_NAMESPACE}.siteKeep`,
 } as const;
 
 export const TASK_AUTOMATIONS_RPC_METHODS = {
@@ -480,6 +485,26 @@ export const TaskAgentsCopyAddRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.copyAdd, {
   success: JobCopyAddResult,
   error: TaskError,
 });
+export const TaskAgentsSiteLookRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.siteLook, {
+  payload: SiteInput,
+  success: SiteState,
+  error: TaskError,
+});
+export const TaskAgentsSitePutRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.sitePut, {
+  payload: SitePutInput,
+  success: SiteState,
+  error: TaskError,
+});
+export const TaskAgentsSiteRemoveRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.siteRemove, {
+  payload: SiteInput,
+  success: SiteState,
+  error: TaskError,
+});
+export const TaskAgentsSiteKeepRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.siteKeep, {
+  payload: SiteKeepInput,
+  success: SiteState,
+  error: TaskError,
+});
 
 export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsUpsertRpc,
@@ -491,6 +516,10 @@ export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsCopiesWaitingRpc,
   TaskAgentsCopyLookRpc,
   TaskAgentsCopyAddRpc,
+  TaskAgentsSiteLookRpc,
+  TaskAgentsSitePutRpc,
+  TaskAgentsSiteRemoveRpc,
+  TaskAgentsSiteKeepRpc,
 );
 
 export const TaskAutomationsUpsertRpc = Rpc.make(TASK_AUTOMATIONS_RPC_METHODS.upsert, {

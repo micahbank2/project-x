@@ -17,13 +17,6 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../components/ui/dialog";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "../components/ui/select";
 import { randomUUID } from "../lib/utils";
 import { resolveDefaultProviderModelSelection } from "../providerInstances";
 import { useProjects, waitForThreadShell } from "../state/entities";
@@ -32,11 +25,10 @@ import { useEnvironmentQuery } from "../state/query";
 import { vcsEnvironment } from "../state/vcs";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { hasEarlierInstructions, LEAD_INSTRUCTIONS, LEAD_ROLE } from "./leadInstructions";
-import { TitleEmoji } from "./TitleEmoji";
+import { isRealProject, projectKey, ProjectPicker } from "./ProjectPicker";
 
 const isLead = (bot: Bot) =>
   bot.agent.config.role === LEAD_ROLE || bot.agent.name.trim().toLowerCase() === "lead";
-const keyOf = (project: EnvironmentProject) => `${project.environmentId}:${project.id}`;
 
 /** Why jobs in this project would get no copy of their own, and so change the app right away. */
 function withoutCopies(
@@ -87,7 +79,7 @@ export function SetUpLead() {
     return (
       list?.loaded === true &&
       readTasksWebAccess(project.environmentId).canMutateAgents &&
-      !/[/\\]tasks-inbox[/\\]?$/.test(project.workspaceRoot) &&
+      isRealProject(project) &&
       !list.bots.some((bot) => bot.projectId === project.id && isLead(bot))
     );
   });
@@ -112,8 +104,8 @@ function LeadForm(props: {
 }) {
   // The new lead takes its project off the list before its chat opens, so the choice is kept.
   const [projects] = useState(props.projects);
-  const [chosen, setChosen] = useState(() => keyOf(projects[0]!));
-  const project = projects.find((entry) => keyOf(entry) === chosen) ?? projects[0]!;
+  const [chosen, setChosen] = useState(() => projectKey(projects[0]!));
+  const project = projects.find((entry) => projectKey(entry) === chosen) ?? projects[0]!;
   const { environmentId } = project;
   const navigate = useNavigate();
   const providers = useEnvironmentProviders().get(environmentId);
@@ -173,34 +165,7 @@ function LeadForm(props: {
       </DialogHeader>
       <DialogPanel>
         <div className="flex flex-col gap-4 text-sm">
-          <div className="flex flex-col gap-1.5">
-            <p className="font-medium">Which project?</p>
-            <Select
-              value={chosen}
-              onValueChange={(value) => {
-                if (value !== null) setChosen(value);
-              }}
-            >
-              <SelectTrigger aria-label="Which project?" disabled={busy}>
-                <SelectValue>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <TitleEmoji title={project.title} className="size-5" />
-                    <span className="truncate">{project.title}</span>
-                  </span>
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                {projects.map((entry) => (
-                  <SelectItem key={keyOf(entry)} value={keyOf(entry)}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      <TitleEmoji title={entry.title} className="size-5" />
-                      <span className="truncate">{entry.title}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </div>
+          <ProjectPicker projects={projects} project={project} disabled={busy} onPick={setChosen} />
           {problem ? (
             <p role="alert" className="text-warning-foreground">
               {problem}

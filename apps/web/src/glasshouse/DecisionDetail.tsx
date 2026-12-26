@@ -38,7 +38,7 @@ import { formatAgo } from "./time";
 
 export interface DecisionActions {
   /** Settled: say so and move on to the next row. */
-  readonly onSettled: (message: string) => void;
+  readonly onSettled: (message: string, added?: boolean) => void;
   readonly onTomorrow: () => void;
   readonly onRemove: (reason: string) => void;
   readonly openChat: (threadId: ThreadId) => void;
@@ -681,6 +681,7 @@ function TaskDecision(
           : added.added && !added.committed
             ? "It's in your app now, next to your other unsaved changes."
             : "It's in your app now.",
+        added?.added,
       );
     }, "That didn't save. Try again.");
 

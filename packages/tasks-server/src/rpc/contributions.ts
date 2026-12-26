@@ -40,6 +40,7 @@ import {
 } from "../automations/automationWrites.ts";
 import { BotService } from "../bots/BotService.ts";
 import { JobCopies } from "../jobCopies/JobCopies.ts";
+import { Sites } from "../sites/Sites.ts";
 import { InboxProject } from "../inbox/InboxProject.ts";
 import { InstructionUpdatesService } from "../instructionUpdates/InstructionUpdatesService.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
@@ -443,6 +444,10 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     // Looking saves the copy's latest work first.
     [TASK_AGENTS_RPC_METHODS.copyLook]: operate,
     [TASK_AGENTS_RPC_METHODS.copyAdd]: operate,
+    [TASK_AGENTS_RPC_METHODS.siteLook]: read,
+    [TASK_AGENTS_RPC_METHODS.sitePut]: operate,
+    [TASK_AGENTS_RPC_METHODS.siteRemove]: operate,
+    [TASK_AGENTS_RPC_METHODS.siteKeep]: operate,
   },
   handlers: () =>
     TaskAgentsRpcGroup.toLayer(
@@ -554,6 +559,14 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
               return yield* copies.add(task);
             }),
           ),
+        [TASK_AGENTS_RPC_METHODS.siteLook]: ({ projectId }) =>
+          Effect.flatMap(Sites, (sites) => sites.look(projectId)),
+        [TASK_AGENTS_RPC_METHODS.sitePut]: ({ projectId, digest }) =>
+          Effect.flatMap(Sites, (sites) => sites.put(projectId, digest)),
+        [TASK_AGENTS_RPC_METHODS.siteRemove]: ({ projectId }) =>
+          Effect.flatMap(Sites, (sites) => sites.remove(projectId)),
+        [TASK_AGENTS_RPC_METHODS.siteKeep]: (input) =>
+          Effect.flatMap(Sites, (sites) => sites.keep(input)),
       }),
     ),
 });

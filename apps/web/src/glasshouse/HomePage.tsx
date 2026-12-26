@@ -13,6 +13,8 @@ import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { DecisionDetail } from "./DecisionDetail";
 import { decisionGroup, decisionsOf, whyHere, type Decision, type DecisionGroup } from "./inbox";
+import { projectKey } from "./ProjectPicker";
+import { PutOnline, useOnlineProjects } from "./PutOnline";
 import { SetUpLead } from "./SetUpLead";
 import { bringBack, isPutAside, putAside, tomorrowMorning, usePutAside } from "./putAside";
 import { TitleEmoji } from "./TitleEmoji";
@@ -74,6 +76,8 @@ const GROUPS: ReadonlyArray<{ readonly id: DecisionGroup; readonly title: string
 interface Notice {
   readonly message: string;
   readonly undoKey: string | null;
+  /** The project that just gained finished work, by `projectKey`. */
+  readonly online?: string | null;
 }
 
 export function HomePage() {
@@ -88,10 +92,19 @@ export function HomePage() {
   const shown = decisions.filter((decision) => !settled.has(decision.key));
   const current = shown.find((decision) => decision.key === selected) ?? shown[0] ?? null;
 
-  const leave = (decision: Decision, message: string, undoKey: string | null) => {
+  const onlineProjects = useOnlineProjects();
+  // The project to put online, "" for whichever comes first. Null keeps the window closed.
+  const [online, setOnline] = useState<string | null>(null);
+
+  const leave = (
+    decision: Decision,
+    message: string,
+    undoKey: string | null,
+    gained: string | null = null,
+  ) => {
     const index = shown.findIndex((entry) => entry.key === decision.key);
     setSelected((shown[index + 1] ?? shown[index - 1])?.key ?? null);
-    setNotice({ message, undoKey });
+    setNotice({ message, undoKey, online: gained });
     setOpened(shown.length > 1 && opened);
   };
 
@@ -118,7 +131,15 @@ export function HomePage() {
       <WorkspacePageHeader electron={isElectron} className="border-b border-border">
         <h1 className="shrink-0 text-sm font-medium">{title}</h1>
         <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{line}</p>
+        {onlineProjects.length > 0 ? (
+          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setOnline("")}>
+            Put it online
+          </Button>
+        ) : null}
         <SetUpLead />
+        {online === null ? null : (
+          <PutOnline projects={onlineProjects} start={online} onClose={() => setOnline(null)} />
+        )}
       </WorkspacePageHeader>
       <div className="flex min-h-0 flex-1">
         <nav
@@ -186,6 +207,7 @@ export function HomePage() {
             {notice ? (
               <NoticeBar
                 notice={notice}
+                onOnline={setOnline}
                 onUndo={(key) => {
                   bringBack(key);
                   setSelected(key);
@@ -197,9 +219,19 @@ export function HomePage() {
               <DecisionDetail
                 key={`${current.key}@${current.marker}`}
                 decision={current}
-                onSettled={(message) => {
+                onSettled={(message, added) => {
                   settle(current.key);
-                  leave(current, message, null);
+                  leave(
+                    current,
+                    message,
+                    null,
+                    added && current.source === "task" && current.task.projectId
+                      ? projectKey({
+                          environmentId: current.environmentId,
+                          id: current.task.projectId,
+                        })
+                      : null,
+                  );
                 }}
                 onTomorrow={() => {
                   putAside(current, { until: tomorrowMorning() });
@@ -237,8 +269,12 @@ export function HomePage() {
   );
 }
 
-function NoticeBar(props: { readonly notice: Notice; readonly onUndo: (key: string) => void }) {
-  const { undoKey } = props.notice;
+function NoticeBar(props: {
+  readonly notice: Notice;
+  readonly onUndo: (key: string) => void;
+  readonly onOnline: (project: string) => void;
+}) {
+  const { undoKey, online } = props.notice;
   return (
     <div
       role="status"
@@ -246,6 +282,11 @@ function NoticeBar(props: { readonly notice: Notice; readonly onUndo: (key: stri
     >
       <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
       <span className="min-w-0 flex-1 break-words">{props.notice.message}</span>
+      {online ? (
+        <Button size="sm" variant="ghost-muted" onClick={() => props.onOnline(online)}>
+          Put it online
+        </Button>
+      ) : null}
       {undoKey ? (
         <Button size="sm" variant="ghost-muted" onClick={() => props.onUndo(undoKey)}>
           <Undo2Icon />

@@ -116,6 +116,10 @@ export interface TasksWebRpcClient {
     readonly copiesWaiting: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copiesWaiting>;
     readonly copyLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copyLook>;
     readonly copyAdd: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copyAdd>;
+    readonly siteLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteLook>;
+    readonly sitePut: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.sitePut>;
+    readonly siteRemove: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteRemove>;
+    readonly siteKeep: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteKeep>;
   };
   readonly automations: {
     readonly upsert: RpcUnaryMethod<typeof TASK_AUTOMATIONS_RPC_METHODS.upsert>;
@@ -413,6 +417,14 @@ export function createTasksWebRpcClient(
         request("agents.copyLook", "canMutateTasks", TASK_AGENTS_RPC_METHODS.copyLook, input),
       copyAdd: (input) =>
         request("agents.copyAdd", "canMutateTasks", TASK_AGENTS_RPC_METHODS.copyAdd, input),
+      siteLook: (input) =>
+        request("agents.siteLook", "canReadAgents", TASK_AGENTS_RPC_METHODS.siteLook, input),
+      sitePut: (input) =>
+        request("agents.sitePut", "canMutateAgents", TASK_AGENTS_RPC_METHODS.sitePut, input),
+      siteRemove: (input) =>
+        request("agents.siteRemove", "canMutateAgents", TASK_AGENTS_RPC_METHODS.siteRemove, input),
+      siteKeep: (input) =>
+        request("agents.siteKeep", "canMutateAgents", TASK_AGENTS_RPC_METHODS.siteKeep, input),
     },
     automations: {
       upsert: (input) =>
