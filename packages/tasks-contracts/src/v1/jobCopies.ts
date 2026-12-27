@@ -1,4 +1,4 @@
-import { NonNegativeInt } from "@t3tools/contracts";
+import { NonNegativeInt, ProjectId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 import { TaskId } from "./tasks.ts";
@@ -31,8 +31,43 @@ export const JobCopyAddResult = Schema.Struct({
   added: Schema.Boolean,
   /** Whether the project's history has it too. A project with unsaved work gets the files only. */
   committed: Schema.Boolean,
+  /** Names what went in, so it can be taken back out. Null when nothing did. */
+  change: Schema.NullOr(Schema.String),
 });
 export type JobCopyAddResult = typeof JobCopyAddResult.Type;
 
 export const JobCopyInput = Schema.Struct({ taskId: TaskId });
 export const JobCopyWaitingResult = Schema.Struct({ taskIds: Schema.Array(TaskId) });
+
+/** Something that went into a project: finished work a person added, or a saved version. */
+export const ProjectChange = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  /** When it went in, as seconds since 1970. */
+  at: Schema.Number,
+  /** The job it came from. Null for a version saved in a chat or by hand. */
+  taskId: Schema.NullOr(TaskId),
+  undone: Schema.Boolean,
+  /** False for a project's first version, which has nothing before it. */
+  canUndo: Schema.Boolean,
+});
+export type ProjectChange = typeof ProjectChange.Type;
+
+export const ProjectChangesInput = Schema.Struct({ projectId: ProjectId });
+export const ProjectChangesResult = Schema.Struct({
+  /** Null when the project keeps no saved versions, so nothing can be undone. */
+  changes: Schema.NullOr(Schema.Array(ProjectChange)),
+});
+export const ProjectChangeInput = Schema.Struct({ projectId: ProjectId, id: Schema.String });
+export const ProjectChangeFilesResult = Schema.Struct({ files: Schema.Array(JobCopyFile) });
+/** `undo` false puts an undone change back. */
+export const ProjectChangeUndoInput = Schema.Struct({
+  projectId: ProjectId,
+  id: Schema.String,
+  undo: Schema.Boolean,
+});
+export const ProjectChangeUndoResult = Schema.Struct({
+  /** The files where something newer is in the way. Nothing was touched when there are any. */
+  clashes: Schema.Array(Schema.String),
+});
+export type ProjectChangeUndoResult = typeof ProjectChangeUndoResult.Type;

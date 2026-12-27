@@ -66,7 +66,18 @@ import {
   PauseProjectInput,
 } from "./factory.ts";
 import { SiteInput, SiteKeepInput, SitePutInput, SiteState } from "./sites.ts";
-import { JobCopyAddResult, JobCopyInput, JobCopyState, JobCopyWaitingResult } from "./jobCopies.ts";
+import {
+  JobCopyAddResult,
+  JobCopyInput,
+  JobCopyState,
+  JobCopyWaitingResult,
+  ProjectChangeFilesResult,
+  ProjectChangeInput,
+  ProjectChangesInput,
+  ProjectChangesResult,
+  ProjectChangeUndoInput,
+  ProjectChangeUndoResult,
+} from "./jobCopies.ts";
 import {
   TaskResponse,
   TaskAppendEventInput,
@@ -191,6 +202,9 @@ export const TASK_AGENTS_RPC_METHODS = {
   copiesWaiting: `${TASK_AGENTS_RPC_NAMESPACE}.copiesWaiting`,
   copyLook: `${TASK_AGENTS_RPC_NAMESPACE}.copyLook`,
   copyAdd: `${TASK_AGENTS_RPC_NAMESPACE}.copyAdd`,
+  projectChanges: `${TASK_AGENTS_RPC_NAMESPACE}.projectChanges`,
+  projectChangeFiles: `${TASK_AGENTS_RPC_NAMESPACE}.projectChangeFiles`,
+  projectChangeUndo: `${TASK_AGENTS_RPC_NAMESPACE}.projectChangeUndo`,
   siteLook: `${TASK_AGENTS_RPC_NAMESPACE}.siteLook`,
   sitePut: `${TASK_AGENTS_RPC_NAMESPACE}.sitePut`,
   siteRemove: `${TASK_AGENTS_RPC_NAMESPACE}.siteRemove`,
@@ -503,6 +517,24 @@ export const TaskAgentsCopyAddRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.copyAdd, {
   success: JobCopyAddResult,
   error: TaskError,
 });
+export const TaskAgentsProjectChangesRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.projectChanges, {
+  payload: ProjectChangesInput,
+  success: ProjectChangesResult,
+  error: TaskError,
+});
+export const TaskAgentsProjectChangeFilesRpc = Rpc.make(
+  TASK_AGENTS_RPC_METHODS.projectChangeFiles,
+  {
+    payload: ProjectChangeInput,
+    success: ProjectChangeFilesResult,
+    error: TaskError,
+  },
+);
+export const TaskAgentsProjectChangeUndoRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.projectChangeUndo, {
+  payload: ProjectChangeUndoInput,
+  success: ProjectChangeUndoResult,
+  error: TaskError,
+});
 export const TaskAgentsSiteLookRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.siteLook, {
   payload: SiteInput,
   success: SiteState,
@@ -571,6 +603,9 @@ export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsCopiesWaitingRpc,
   TaskAgentsCopyLookRpc,
   TaskAgentsCopyAddRpc,
+  TaskAgentsProjectChangesRpc,
+  TaskAgentsProjectChangeFilesRpc,
+  TaskAgentsProjectChangeUndoRpc,
   TaskAgentsSiteLookRpc,
   TaskAgentsSitePutRpc,
   TaskAgentsSiteRemoveRpc,

@@ -4,6 +4,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
+import { makeChangeGit } from "./changeGit.ts";
+
 export interface GitOutput {
   readonly exitCode: number;
   readonly stdout: string;
@@ -338,6 +340,34 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
     return NOTHING;
   });
 
+  /** Puts a tree in the project: as a saved version, or into the files beside unsaved work. */
+  const bringIn = Effect.fn("jobCopyGit.bringIn")(function* (
+    root: string,
+    ours: string,
+    tree: string,
+    message: string,
+  ) {
+    const commit = yield* commitTree(root, tree, ours, message);
+    const committed = ours === (yield* text(root, ["rev-parse", "HEAD"]));
+    // Unsaved work is not ours to commit.
+    if (committed) yield* run(root, ["merge", "--ff-only", "--quiet", commit]);
+    else yield* applyBetween(root, ours, tree);
+    return { commit, committed };
+  });
+
+  const changes = makeChangeGit({
+    run,
+    email: Effect.fn("jobCopyGit.email")(function* (root: string) {
+      return (
+        (yield* identity(root)).GIT_AUTHOR_EMAIL ?? (yield* text(root, ["config", "user.email"]))
+      );
+    }),
+    treeOf,
+    snapshot,
+    filesBetween,
+    bringIn,
+  });
+
   const add = Effect.fn("jobCopyGit.add")(function* (root: string, taskId: string, title: string) {
     const folder = yield* save(root, taskId);
     const compared = yield* compare(root, taskId);
@@ -345,6 +375,7 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
       ...state,
       added: false,
       committed: false,
+      change: null,
     });
     if (compared === null) return refuse(NOTHING);
     const { ours, tip, tree } = compared;
@@ -353,15 +384,8 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
       return refuse(clashOf(taskId, compared.clashes));
     }
     const files = yield* filesBetween(root, ours, tree);
-    const head = yield* text(root, ["rev-parse", "HEAD"]);
-    const committed = files.length > 0 && ours === head;
-    if (committed) {
-      const commit = yield* commitTree(root, tree, head, title);
-      yield* run(root, ["merge", "--ff-only", "--quiet", commit]);
-    } else if (files.length > 0) {
-      // The person has unsaved work, which is not ours to commit.
-      yield* applyBetween(root, ours, tree);
-    }
+    const gained = files.length > 0 ? yield* bringIn(root, ours, tree, title) : null;
+    if (gained !== null) yield* changes.record(root, encoded(taskId), gained.commit);
     yield* setRef(root, jobRef(taskId, "base"), tip);
     yield* dropRef(root, jobRef(taskId, "offered"));
     // Everything in it is saved in the tip. A job that goes on gets a new copy.
@@ -377,8 +401,9 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
       clashes: [],
       newer: null,
       page: null,
-      added: files.length > 0,
-      committed,
+      added: gained !== null,
+      committed: gained?.committed ?? false,
+      change: gained?.commit ?? null,
     } satisfies JobCopyAddResult;
   });
 
@@ -411,6 +436,16 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
     save,
     look,
     add,
+    changes: (root: string) =>
+      Effect.map(changes.list(root), (list) =>
+        list.map(({ job, before, ...change }) => ({
+          ...change,
+          taskId: job === null ? null : decoded(job),
+          canUndo: before !== null,
+        })),
+      ),
+    changeFiles: changes.files,
+    undoChange: changes.undo,
     waiting,
   };
 });

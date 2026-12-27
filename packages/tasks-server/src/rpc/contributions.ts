@@ -460,6 +460,9 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     // Looking saves the copy's latest work first.
     [TASK_AGENTS_RPC_METHODS.copyLook]: operate,
     [TASK_AGENTS_RPC_METHODS.copyAdd]: operate,
+    [TASK_AGENTS_RPC_METHODS.projectChanges]: read,
+    [TASK_AGENTS_RPC_METHODS.projectChangeFiles]: read,
+    [TASK_AGENTS_RPC_METHODS.projectChangeUndo]: operate,
     [TASK_AGENTS_RPC_METHODS.siteLook]: read,
     [TASK_AGENTS_RPC_METHODS.sitePut]: operate,
     [TASK_AGENTS_RPC_METHODS.siteRemove]: operate,
@@ -582,6 +585,18 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
               return yield* copies.add(task);
             }),
           ),
+        [TASK_AGENTS_RPC_METHODS.projectChanges]: ({ projectId }) =>
+          JobCopies.pipe(
+            Effect.flatMap((copies) => copies.changes(projectId)),
+            Effect.map((changes) => ({ changes })),
+          ),
+        [TASK_AGENTS_RPC_METHODS.projectChangeFiles]: ({ projectId, id }) =>
+          JobCopies.pipe(
+            Effect.flatMap((copies) => copies.changeFiles(projectId, id)),
+            Effect.map((files) => ({ files })),
+          ),
+        [TASK_AGENTS_RPC_METHODS.projectChangeUndo]: ({ projectId, id, undo }) =>
+          Effect.flatMap(JobCopies, (copies) => copies.undoChange(projectId, id, undo)),
         [TASK_AGENTS_RPC_METHODS.siteLook]: ({ projectId }) =>
           Effect.flatMap(Sites, (sites) => sites.look(projectId)),
         [TASK_AGENTS_RPC_METHODS.sitePut]: ({ projectId, digest }) =>

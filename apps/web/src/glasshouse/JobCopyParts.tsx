@@ -9,15 +9,19 @@ export const settleClash = (copy: JobCopyState) =>
 
 const SHOWN_FILES = 8;
 
-/** What the job changed in its own copy, before any of it is in the app. */
-export function ChangedFiles({ files }: { readonly files: JobCopyState["files"] }) {
+/** What a job changed: in its own copy, or in the app once it was `added`. */
+export function ChangedFiles(props: {
+  readonly files: JobCopyState["files"];
+  readonly added?: boolean;
+}) {
+  const { files } = props;
   const [all, setAll] = useState(false);
   const shown = all ? files : files.slice(0, SHOWN_FILES);
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-xs text-muted-foreground">
-        {files.length === 1 ? "Changes 1 file" : `Changes ${files.length} files`}. Your app doesn't
-        have this yet.
+        {files.length === 1 ? "Changes 1 file" : `Changes ${files.length} files`}.
+        {props.added ? null : " Your app doesn't have this yet."}
       </p>
       <ul className="flex flex-col gap-1 rounded-lg border border-border bg-code p-3 font-mono text-xs">
         {shown.map((file) => (

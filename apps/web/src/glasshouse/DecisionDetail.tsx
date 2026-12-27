@@ -30,6 +30,7 @@ import { useEnvironmentScope } from "../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { explainApproval } from "./explainRequest";
+import type { AddedChange } from "./changes";
 import { whoLooked } from "./factory";
 import { isChecking, readOption, readOutput, whyHere, type Decision } from "./inbox";
 import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
@@ -39,7 +40,7 @@ import { formatAgo } from "./time";
 
 export interface DecisionActions {
   /** Settled: say so and move on to the next row. */
-  readonly onSettled: (message: string, added?: boolean) => void;
+  readonly onSettled: (message: string, added?: AddedChange | null) => void;
   readonly onTomorrow: () => void;
   readonly onRemove: (reason: string) => void;
   readonly openChat: (threadId: ThreadId) => void;
@@ -698,7 +699,9 @@ function TaskDecision(
           : added.added && !added.committed
             ? "It's in your app now, next to your other unsaved changes."
             : "It's in your app now.",
-        added?.added,
+        added?.change && task.projectId
+          ? { environmentId, projectId: task.projectId, id: added.change }
+          : null,
       );
     }, "That didn't save. Try again.");
 

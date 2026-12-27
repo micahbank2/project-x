@@ -1,11 +1,14 @@
 import {
   type JobCopyAddResult,
+  type JobCopyFile,
   type JobCopyState,
+  type ProjectChange,
+  type ProjectChangeUndoResult,
   type Task,
   TaskError,
   TaskId,
 } from "@t3tools/tasks-contracts/v1";
-import type { VcsError } from "@t3tools/contracts";
+import type { ProjectId, VcsError } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -38,8 +41,23 @@ export interface JobCopiesShape {
   readonly look: (task: JobTask, idle: boolean) => Effect.Effect<JobCopyState, TaskError>;
   readonly add: (task: JobTask) => Effect.Effect<JobCopyAddResult, TaskError>;
   readonly waiting: Effect.Effect<ReadonlyArray<TaskId>>;
+  /** What went into a project, newest first. Null when it keeps no saved versions. */
+  readonly changes: (
+    id: ProjectId,
+  ) => Effect.Effect<ReadonlyArray<ProjectChange> | null, TaskError>;
+  readonly changeFiles: (
+    id: ProjectId,
+    change: string,
+  ) => Effect.Effect<ReadonlyArray<JobCopyFile>, TaskError>;
+  /** Takes a change out, or puts it back, and leaves everything else as it is. */
+  readonly undoChange: (
+    id: ProjectId,
+    change: string,
+    undo: boolean,
+  ) => Effect.Effect<ProjectChangeUndoResult, TaskError>;
 }
 
+const GONE = "That change isn't in this project any more.";
 const NONE = { type: "none", files: [], clashes: [], newer: null, page: null } as const;
 
 /** Every job works in a copy of its project. Without this service jobs share the project's folder. */
@@ -48,8 +66,11 @@ export class JobCopies extends Context.Reference<JobCopiesShape>("project-x/JobC
     prepare: () => Effect.succeed(null),
     save: () => Effect.void,
     look: () => Effect.succeed(NONE),
-    add: () => Effect.succeed({ ...NONE, added: false, committed: false }),
+    add: () => Effect.succeed({ ...NONE, added: false, committed: false, change: null }),
     waiting: Effect.succeed([]),
+    changes: () => Effect.succeed(null),
+    changeFiles: () => Effect.succeed([]),
+    undoChange: () => Effect.fail(new TaskError({ message: GONE })),
   }),
 }) {}
 
@@ -85,7 +106,7 @@ const make = Effect.gen(function* () {
     return lock.withPermits(1)(effect);
   };
 
-  const rootOf = Effect.fn("JobCopies.rootOf")(function* (task: JobTask) {
+  const rootOf = Effect.fn("JobCopies.rootOf")(function* (task: Pick<JobTask, "projectId">) {
     const project = yield* projects.getShell(task.projectId);
     if (Option.isNone(project)) return null;
     const root = project.value.workspaceRoot;
@@ -94,7 +115,7 @@ const make = Effect.gen(function* () {
 
   /** Runs in the task's project, or gives `otherwise` when that project has no copies. */
   const inProject = <A, E>(
-    task: JobTask,
+    task: Pick<JobTask, "projectId"> & { readonly id?: TaskId },
     otherwise: A,
     failed: string,
     work: (root: string) => Effect.Effect<A, E>,
@@ -147,9 +168,34 @@ const make = Effect.gen(function* () {
     add: (task) =>
       inProject(
         task,
-        { ...NONE, added: false, committed: false },
+        { ...NONE, added: false, committed: false, change: null },
         "Nothing was added, and your project is as it was. Try again.",
         (root) => git.add(root, task.id, task.title),
+      ),
+    changes: (projectId) =>
+      inProject({ projectId }, null, "Your changes didn't load. Try again.", (root) =>
+        Effect.map(git.changes(root), (changes) =>
+          changes.map((change): ProjectChange => ({
+            ...change,
+            taskId: change.taskId === null ? null : TaskId.make(change.taskId),
+          })),
+        ),
+      ),
+    changeFiles: (projectId, change) =>
+      inProject({ projectId }, [], "Couldn't read what this changed. Try again.", (root) =>
+        git.changeFiles(root, change),
+      ),
+    undoChange: (projectId, change, undo) =>
+      inProject(
+        { projectId },
+        null,
+        "Nothing was changed, and your project is as it was. Try again.",
+        (root) => git.undoChange(root, change, undo),
+      ).pipe(
+        Effect.filterOrFail(
+          (result) => result !== null,
+          () => new TaskError({ message: GONE }),
+        ),
       ),
     waiting: Effect.gen(function* () {
       const shells = yield* projects.listShells();

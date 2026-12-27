@@ -158,6 +158,64 @@ it.layer(NodeServices.layer)("a job's own copy", (it) => {
     }),
   );
 
+  it.effect("takes one change back out, keeps what came later, and can put it back", () =>
+    Effect.gen(function* () {
+      const { root, jobs, copy, file } = yield* setUp();
+      file(yield* copy(), "page.txt").write(change(0, "ONE"));
+      const { change: id } = yield* jobs.add(root, TASK, "Booking page");
+      file(root, "page.txt").write(file(root, "page.txt").read().replace("nine", "NINE"));
+      git(root, ["commit", "-am", "By hand"]);
+      const seen = () =>
+        Effect.map(jobs.changes(root), (list) =>
+          list
+            .map(({ title, taskId, undone, canUndo }) => [title, taskId, undone, canUndo])
+            .toSorted((a, b) => String(a[0]).localeCompare(String(b[0]))),
+        );
+      assert.deepEqual(yield* seen(), [
+        ["Booking page", TASK, false, true],
+        ["By hand", null, false, true],
+        ["First", null, false, false],
+      ]);
+      assert.deepEqual(yield* jobs.changeFiles(root, id ?? ""), [
+        { path: "page.txt", added: 1, removed: 1 },
+      ]);
+
+      assert.deepEqual(yield* jobs.undoChange(root, id ?? "", true), { clashes: [] });
+      assert.equal(file(root, "page.txt").read(), change(8, "NINE"));
+      assert.equal(status(root), "");
+      assert.deepInclude(yield* seen(), ["Booking page", TASK, true, true]);
+      assert.lengthOf(yield* seen(), 3);
+
+      yield* jobs.undoChange(root, id ?? "", false);
+      assert.equal(file(root, "page.txt").read(), change(0, "ONE").replace("nine", "NINE"));
+      assert.deepInclude(yield* seen(), ["Booking page", TASK, false, true]);
+
+      // Something newer in the same place stays, and nothing else is touched.
+      file(root, "page.txt").write(change(0, "newer"));
+      assert.deepEqual(yield* jobs.undoChange(root, id ?? "", true), { clashes: ["page.txt"] });
+      assert.equal(file(root, "page.txt").read(), change(0, "newer"));
+      assert.isNull(yield* jobs.undoChange(root, "HEAD", true));
+    }),
+  );
+
+  it.effect("undoes work that went in beside unsaved work, without saving that work", () =>
+    Effect.gen(function* () {
+      const { root, jobs, copy, file } = yield* setUp((at) =>
+        NodeFS.writeFileSync(NodePath.join(at, "page.txt"), change(8, "mine")),
+      );
+      const path = yield* copy();
+      file(path, "page.txt").write(file(path, "page.txt").read().replace("one", "ONE"));
+      file(path, "new.txt").write("new");
+      const { change: id } = yield* jobs.add(root, TASK, "Booking page");
+      yield* jobs.undoChange(root, id ?? "", true);
+      assert.equal(file(root, "page.txt").read(), change(8, "mine"));
+      assert.isFalse(file(root, "new.txt").exists());
+      assert.deepEqual(log(root), ["First"]);
+      yield* jobs.undoChange(root, id ?? "", false);
+      assert.equal(file(root, "new.txt").read(), "new");
+    }),
+  );
+
   it.effect("adds two jobs that touch different places, one after the other", () =>
     Effect.gen(function* () {
       const { root, jobs, copy, file, folder } = yield* setUp();

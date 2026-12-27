@@ -16,6 +16,7 @@ import { cn } from "../lib/utils";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { boardOf, doneToday, type JobCard } from "./factory";
+import { ChangesView } from "./ChangesView";
 import { decisionsOf, whyHere, type Decision } from "./inbox";
 import { OpenJob } from "./OpenJob";
 import { FactoryFrame } from "./FactoryFrame";
@@ -117,6 +118,7 @@ function ProjectFactory(props: {
   const leadBusy = useBotStatus(environmentId, lead ?? undefined).state === "working";
   const [switching, setSwitching] = useState(false);
   const [settingUp, setSettingUp] = useState(false);
+  const [lookingBack, setLookingBack] = useState(false);
   // On a narrow window the lead and the board take turns.
   const [talking, setTalking] = useState(false);
   const leadWidth = usePanelWidth("factory.lead");
@@ -162,27 +164,21 @@ function ProjectFactory(props: {
     setSwitching(false);
   };
 
+  const title = (
+    <>
+      <div className="shrink-0">{props.viewSwitch}</div>
+      {props.picker}
+    </>
+  );
   if (settingUp)
-    return (
-      <FactorySetUp
-        project={project}
-        title={
-          <>
-            <div className="shrink-0">{props.viewSwitch}</div>
-            {props.picker}
-          </>
-        }
-        onClose={() => setSettingUp(false)}
-      />
-    );
+    return <FactorySetUp project={project} title={title} onClose={() => setSettingUp(false)} />;
+  if (lookingBack)
+    return <ChangesView project={project} title={title} onClose={() => setLookingBack(false)} />;
   return (
     <FactoryFrame
       header={
         <>
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="shrink-0">{props.viewSwitch}</div>
-            {props.picker}
-          </div>
+          <div className="flex min-w-0 flex-1 items-center gap-2">{title}</div>
           <p
             role="status"
             className="hidden min-w-0 truncate text-sm text-muted-foreground lg:block"
@@ -202,6 +198,15 @@ function ProjectFactory(props: {
             }}
           >
             {talking ? "See the work" : "Talk to the lead"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="hidden shrink-0 md:inline-flex"
+            title="What went into this project, with undo"
+            onClick={() => setLookingBack(true)}
+          >
+            Changes
           </Button>
           {facts.canSetUp ? (
             <Button

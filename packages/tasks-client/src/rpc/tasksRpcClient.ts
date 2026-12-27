@@ -116,6 +116,9 @@ export interface TasksWebRpcClient {
     readonly copiesWaiting: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copiesWaiting>;
     readonly copyLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copyLook>;
     readonly copyAdd: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.copyAdd>;
+    readonly projectChanges: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.projectChanges>;
+    readonly projectChangeFiles: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.projectChangeFiles>;
+    readonly projectChangeUndo: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.projectChangeUndo>;
     readonly siteLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteLook>;
     readonly sitePut: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.sitePut>;
     readonly siteRemove: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteRemove>;
@@ -424,6 +427,27 @@ export function createTasksWebRpcClient(
         request("agents.copyLook", "canMutateTasks", TASK_AGENTS_RPC_METHODS.copyLook, input),
       copyAdd: (input) =>
         request("agents.copyAdd", "canMutateTasks", TASK_AGENTS_RPC_METHODS.copyAdd, input),
+      projectChanges: (input) =>
+        request(
+          "agents.projectChanges",
+          "canReadAgents",
+          TASK_AGENTS_RPC_METHODS.projectChanges,
+          input,
+        ),
+      projectChangeFiles: (input) =>
+        request(
+          "agents.projectChangeFiles",
+          "canReadAgents",
+          TASK_AGENTS_RPC_METHODS.projectChangeFiles,
+          input,
+        ),
+      projectChangeUndo: (input) =>
+        request(
+          "agents.projectChangeUndo",
+          "canMutateTasks",
+          TASK_AGENTS_RPC_METHODS.projectChangeUndo,
+          input,
+        ),
       siteLook: (input) =>
         request("agents.siteLook", "canReadAgents", TASK_AGENTS_RPC_METHODS.siteLook, input),
       sitePut: (input) =>

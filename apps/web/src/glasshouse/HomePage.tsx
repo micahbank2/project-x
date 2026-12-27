@@ -11,6 +11,7 @@ import { isElectron } from "../env";
 import { cn } from "../lib/utils";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
+import type { AddedChange } from "./changes";
 import { DecisionDetail } from "./DecisionDetail";
 import { decisionGroup, decisionsOf, whyHere, type Decision, type DecisionGroup } from "./inbox";
 import { type Notice, NoticeBar } from "./NoticeBar";
@@ -90,11 +91,18 @@ export function HomePage() {
     decision: Decision,
     message: string,
     undoKey: string | null,
-    gained: string | null = null,
+    change: AddedChange | null = null,
   ) => {
     const index = shown.findIndex((entry) => entry.key === decision.key);
     setSelected((shown[index + 1] ?? shown[index - 1])?.key ?? null);
-    setNotice({ message, undoKey, online: gained });
+    setNotice({
+      message,
+      undoKey,
+      change,
+      online: change
+        ? projectKey({ environmentId: change.environmentId, id: change.projectId })
+        : null,
+    });
     setOpened(shown.length > 1 && opened);
   };
 
@@ -204,6 +212,7 @@ export function HomePage() {
             </Button>
             {notice ? (
               <NoticeBar
+                key={notice.message + (notice.change?.id ?? "")}
                 notice={notice}
                 onOnline={setOnline}
                 onUndo={(key) => {
@@ -219,17 +228,7 @@ export function HomePage() {
                 decision={current}
                 onSettled={(message, added) => {
                   settle(current.key);
-                  leave(
-                    current,
-                    message,
-                    null,
-                    added && current.source === "task" && current.task.projectId
-                      ? projectKey({
-                          environmentId: current.environmentId,
-                          id: current.task.projectId,
-                        })
-                      : null,
-                  );
+                  leave(current, message, null, added);
                 }}
                 onTomorrow={() => {
                   putAside(current, { until: tomorrowMorning() });

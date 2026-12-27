@@ -72,6 +72,7 @@ export function OpenJob(props: {
       {notice ? (
         <div className="px-4 pb-3">
           <NoticeBar
+            key={notice.message + (notice.change?.id ?? "")}
             notice={notice}
             onOnline={() => setOnline(true)}
             onUndo={(key) => {
@@ -107,6 +108,7 @@ export function OpenJob(props: {
                 message,
                 undoKey: null,
                 online: added ? projectKey(project) : null,
+                change: added ?? null,
               })
             }
             onTomorrow={() => {
