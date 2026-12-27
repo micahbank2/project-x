@@ -113,7 +113,7 @@ export function whoLooked(runs: ReadonlyArray<Look>): string {
       : "A tester tried it before it came to you. Nobody else read it.";
   return checked
     ? "A checker read it before it came to you. Nobody tried it out."
-    : "Nobody checked this before you.";
+    : "No second worker looked at this.";
 }
 
 /** Jobs that were finished since midnight and need nothing more, the newest first. */

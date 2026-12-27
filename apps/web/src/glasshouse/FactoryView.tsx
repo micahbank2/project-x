@@ -18,6 +18,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { boardOf, doneToday, type JobCard } from "./factory";
 import { ChangesView } from "./ChangesView";
 import { decisionsOf, whyHere, type Decision } from "./inbox";
+import { Busy } from "./Busy";
 import { FACTORY_PROJECT_KEY } from "./openProject";
 import { OpenJob } from "./OpenJob";
 import { FactoryFrame } from "./FactoryFrame";
@@ -294,6 +295,7 @@ function ProjectFactory(props: {
                 key={card.task.id}
                 title={card.task.title}
                 line={busyLine(card, now)}
+                busy={card.startedAt !== null}
                 open={card.task.id === opened}
                 onOpen={() => toggle(card.task.id)}
               />
@@ -305,6 +307,7 @@ function ProjectFactory(props: {
                 key={card.task.id}
                 title={card.task.title}
                 line={checkingLine(card, now, paused)}
+                busy={card.startedAt !== null}
                 open={card.task.id === opened}
                 onOpen={() => toggle(card.task.id)}
               />
@@ -410,6 +413,7 @@ function Tile(props: {
   readonly title: string;
   readonly line: string;
   readonly waiting?: boolean;
+  readonly busy?: boolean;
   readonly open: boolean;
   readonly onOpen: () => void;
 }) {
@@ -438,6 +442,7 @@ function Tile(props: {
           {props.line}
         </span>
       </span>
+      {props.busy ? <Busy /> : null}
     </button>
   );
 }

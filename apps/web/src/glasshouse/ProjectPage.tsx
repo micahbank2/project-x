@@ -28,6 +28,7 @@ import {
 } from "../product/sidebarThreadClaims";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
+import { Busy } from "./Busy";
 import { ChangeList } from "./ChangesView";
 import { DecisionDetail } from "./DecisionDetail";
 import { boardOf, doneToday } from "./factory";
@@ -266,6 +267,7 @@ function Overview(props: {
                 ? [
                     <Line
                       key="lead"
+                      busy
                       title={lead.agent.name}
                       side="Talking or handing out work"
                       onOpen={() => openFactory(router, project)}
@@ -275,6 +277,7 @@ function Overview(props: {
               ...jobsOn.map((card) => (
                 <Line
                   key={card.task.id}
+                  busy
                   title={card.task.title}
                   side={`${card.worker ?? "A worker"}, ${formatAgo(card.startedAt, now)}`}
                   onOpen={() => openFactory(router, project)}
@@ -283,6 +286,7 @@ function Overview(props: {
               ...working.map((thread) => (
                 <Line
                   key={thread.id}
+                  busy
                   title={displayTitle(thread.title)}
                   side="Chat"
                   onOpen={() => openChat(thread.environmentId, thread.id)}
@@ -339,6 +343,7 @@ function Part(props: {
 function Line(props: {
   readonly title: string;
   readonly side: string;
+  readonly busy?: boolean;
   readonly onOpen: () => void;
 }) {
   return (
@@ -351,6 +356,7 @@ function Line(props: {
         <TitleEmoji title={props.title} className="size-5" />
         <span className="min-w-0 flex-1 truncate">{props.title}</span>
         <span className="shrink-0 text-muted-foreground tabular-nums">{props.side}</span>
+        {props.busy ? <Busy /> : null}
       </button>
     </li>
   );
@@ -548,6 +554,7 @@ function Chats(props: {
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {displayTitle(thread.title)}
                 </span>
+                {works ? <Busy /> : null}
                 <span
                   className={cn(
                     "shrink-0",

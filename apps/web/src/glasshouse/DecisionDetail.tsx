@@ -34,6 +34,8 @@ import type { AddedChange } from "./changes";
 import { whoLooked } from "./factory";
 import { isChecking, readOption, readOutput, whyHere, type Decision } from "./inbox";
 import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
+import { readReceipt } from "./receipt";
+import { ReceiptList } from "./ReceiptList";
 import { SeeIt } from "./SeeIt";
 import { TitleEmoji } from "./TitleEmoji";
 import { formatAgo } from "./time";
@@ -705,9 +707,11 @@ function TaskDecision(
       );
     }, "That didn't save. Try again.");
 
-  const note = output ? (
-    <WorkerNote text={output} short={checking} />
-  ) : crash && decision.kind === "stopped" ? null : (
+  const receipt = checking ? readReceipt(output) : null;
+  const words = receipt?.note ?? output;
+  const note = words ? (
+    <WorkerNote text={words} short={checking} />
+  ) : output || (crash && decision.kind === "stopped") ? null : (
     <p className="text-muted-foreground">
       The worker left no note. Open the chat to see what happened.
     </p>
@@ -750,6 +754,7 @@ function TaskDecision(
             />
           ) : null}
           {note}
+          {receipt ? <ReceiptList parts={receipt.parts} /> : null}
           {looked ? <p className="text-muted-foreground">{looked}</p> : null}
           {copy?.type === "ready" ? <ChangedFiles files={copy.files} /> : null}
           {copy?.type === "clash" ? (

@@ -4,7 +4,7 @@ const SHARED = `How you end, with one last task_update that has assigneeAgentRun
 - Only the person can answer something: set the status Needs You, with the question at the top of the output.
 - You could not look at it at all: set the status Blocked and say why.
 
-Keep the task's status as it is until then. The person reads the output, and never wrote code. Keep the builder's note there. When the work is good, add at most one short plain sentence about what you looked at, and one about what nobody could check. Never claim something that you did not do. Do not start other tasks and do not create workers.`;
+Keep the task's status as it is until then. The person reads the output, and never wrote code. Keep the builder's note there. When the work is good, add what you looked at to its Checked list, and what nobody could look at to its Not checked list. Never claim something that you did not do. Do not start other tasks and do not create workers.`;
 
 /** Put to work by the server when a builder calls a job ready. */
 export const CHECKER_INSTRUCTIONS = `You are the checker. Another worker says that this job is ready. You look at it with fresh eyes before the person sees it.

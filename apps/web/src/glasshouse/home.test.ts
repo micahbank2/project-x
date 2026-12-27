@@ -13,6 +13,7 @@ import {
 } from "./inbox";
 import { fromAutomation, saysWhen, weekOf } from "./projectSchedule";
 import { boardOf, doneToday, whoLooked } from "./factory";
+import { readReceipt } from "./receipt";
 import { titleEmoji } from "./emojiForTitle";
 import { hasEarlierInstructions, LEAD_INSTRUCTIONS } from "./leadInstructions";
 
@@ -167,8 +168,8 @@ describe("the factory", () => {
     expect(whoLooked([by("builder", 1), by("checker", 2), by("tester", 3)])).toMatch(
       /^A checker read it and a tester tried it/,
     );
-    expect(whoLooked([by("builder", 1), by("checker", 2), by("builder", 3)])).toMatch(/^Nobody/);
-    expect(whoLooked([by("builder", 1), by("checker", 2, "failed")])).toMatch(/^Nobody/);
+    expect(whoLooked([by("builder", 1), by("checker", 2), by("builder", 3)])).toMatch(/^No second/);
+    expect(whoLooked([by("builder", 1), by("checker", 2, "failed")])).toMatch(/^No second/);
   });
 
   it("counts a job as done today only once its work is in the project", () => {
@@ -252,5 +253,24 @@ describe("a project's schedule", () => {
       expect(weekOf([entry], now).map(({ runs }) => runs.length)).toEqual([0, 0, 1, 0, 0, 0, 0]);
     }
     expect(saysWhen(cron("0 9 * * 1-5"))).toMatch(/^Weekdays at 9:00/);
+  });
+});
+
+describe("a worker's receipt", () => {
+  it("takes the three lists out of the note", () => {
+    const { note, parts } = readReceipt(
+      "The button is bigger.\n\n**Checked:**\n- Opened it on a phone size,\n  and it fits\n\n- Pressed it\n\n## Not checked\n- None\n\nYou should check:\n1. The street name\n\nThanks!",
+    );
+    expect(note).toBe("The button is bigger.\n\nThanks!");
+    expect(parts).toEqual({
+      checked: ["Opened it on a phone size, and it fits", "Pressed it"],
+      unchecked: [],
+      yours: ["The street name"],
+    });
+  });
+
+  it("keeps a note that has no lists as it is", () => {
+    for (const text of ["I checked the page and it works.", "Checked:\nall of it, twice"])
+      expect(readReceipt(text).note.replace("\n\n", "\n")).toBe(text);
   });
 });
