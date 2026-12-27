@@ -11,6 +11,7 @@ import {
   whyHere,
   type EnvironmentTasks,
 } from "./inbox";
+import { fromAutomation, saysWhen, weekOf } from "./projectSchedule";
 import { boardOf, doneToday, whoLooked } from "./factory";
 import { titleEmoji } from "./emojiForTitle";
 import { hasEarlierInstructions, LEAD_INSTRUCTIONS } from "./leadInstructions";
@@ -218,4 +219,38 @@ describe("titleEmoji", () => {
 it("never takes the current lead instructions, or edited ones, for an earlier version", () => {
   expect(hasEarlierInstructions(LEAD_INSTRUCTIONS)).toBe(false);
   expect(hasEarlierInstructions("Help me sell bikes.")).toBe(false);
+});
+
+describe("a project's schedule", () => {
+  const cron = (expression: string, over: object = {}) =>
+    fromAutomation(
+      {
+        id: "a",
+        name: "Site check",
+        status: "enabled",
+        schedule: { cron: expression, timezone: "Here" },
+        nextRunAt: null,
+        ...over,
+      } as never,
+      "Here",
+    );
+  // A Sunday, 3 in the afternoon.
+  const now = new Date(2026, 11, 27, 15).getTime();
+
+  it("puts what still runs on its days, and nothing that is off", () => {
+    const week = weekOf([cron("0 9 * * 1-5"), cron("0 9 * * *", { status: "disabled" })], now);
+    expect(week.map(({ runs }) => runs.length)).toEqual([0, 1, 1, 1, 1, 1, 0]);
+    expect(weekOf([cron("30 14 * * *"), cron("30 16 * * *")], now)[0]?.runs).toHaveLength(1);
+  });
+
+  it("knows only the next run of an unusual plan or another time zone", () => {
+    const nextRunAt = new Date(2026, 11, 29, 8).toISOString();
+    const odd = cron("*/7 8 * * *", { nextRunAt });
+    const away = cron("0 9 * * *", { nextRunAt, schedule: { cron: "0 9 * * *", timezone: "Far" } });
+    for (const entry of [odd, away]) {
+      expect(saysWhen(entry)).toBeNull();
+      expect(weekOf([entry], now).map(({ runs }) => runs.length)).toEqual([0, 0, 1, 0, 0, 0, 0]);
+    }
+    expect(saysWhen(cron("0 9 * * 1-5"))).toMatch(/^Weekdays at 9:00/);
+  });
 });

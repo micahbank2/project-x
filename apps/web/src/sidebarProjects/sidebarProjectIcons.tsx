@@ -9,6 +9,7 @@ import { useServerConfigs } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { primaryScratchProject } from "./sidebarProjects.logic";
 import { showsTitleEmoji } from "../glasshouse/showsTitleEmoji";
+import { NO_PROJECT } from "../glasshouse/emojiForTitle";
 import { TitleEmoji } from "../glasshouse/TitleEmoji";
 
 /*
@@ -45,7 +46,7 @@ export function AllProjectsIcon(props: { readonly className?: string }) {
 export function NoProjectIcon(props: { readonly className?: string }) {
   // Project X: names get an emoji, and this one stands for chats outside any project.
   if (showsTitleEmoji())
-    return <TitleEmoji title="No project" className={props.className ?? SIDEBAR_ICON_SIZE} />;
+    return <TitleEmoji title={NO_PROJECT} className={props.className ?? SIDEBAR_ICON_SIZE} />;
   return (
     <span
       aria-hidden="true"

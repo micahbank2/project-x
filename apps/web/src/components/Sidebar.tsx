@@ -245,6 +245,7 @@ import {
   type SidebarSection,
 } from "./Sidebar.logic";
 import { projectLinksByKey } from "../linkedProjects/projectScope";
+import { openProjectPage } from "../glasshouse/openProject";
 import { SidebarProjectsSection } from "../sidebarProjects/SidebarProjectsSection";
 import {
   SidebarPinnedSectionHeader,
@@ -3924,6 +3925,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               <SidebarProjectsSection
                 projectGroups={sidebarProjectRowsShown ? projectGroups : EMPTY_PROJECT_GROUPS}
                 onAddProject={openAddProjectCommandPalette}
+                onOpenProject={(project) => openProjectPage(router, project)}
                 loaded={sidebarProjectRowsShown}
               />
               <ProductSidebarSections />

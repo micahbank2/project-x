@@ -126,6 +126,8 @@ export function SidebarProjectsSection(props: {
   readonly projectGroups: ReadonlyArray<SidebarProjectSnapshot>;
   /** Upstream's add project action, which the search row runs without this surface. */
   readonly onAddProject: () => void;
+  /** Project X: opens the picked project's own page, in place of one of its chats. */
+  readonly onOpenProject?: (project: SidebarProjectSnapshot) => void;
   /** False while the sidebar waits for its data, so no projects is not yet known. */
   readonly loaded: boolean;
 }) {
@@ -179,6 +181,11 @@ export function SidebarProjectsSection(props: {
     const row = [...rows.preview, ...rows.overflow].find((candidate) => candidate.key === key);
     if (row === undefined || row.kind === "all") return;
     const { project } = row;
+    if (row.kind === "project" && props.onOpenProject) {
+      if (isMobile) setOpenMobile(false);
+      props.onOpenProject(project);
+      return;
+    }
     const destination = resolveSidebarProjectPick({
       openChat: readOpenChat(router),
       projectKeys: new Set(

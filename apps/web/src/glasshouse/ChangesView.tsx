@@ -18,12 +18,37 @@ import { useNow } from "./useNow";
 const message = (cause: unknown, otherwise: string) =>
   cause instanceof Error && cause.message ? cause.message : otherwise;
 
-/** Everything that went into one project, newest first. Each can be taken out on its own. */
+/** The Factory's way in: the same list, with a way back to the board. */
 export function ChangesView(props: {
   readonly project: EnvironmentProject;
   readonly title: ReactNode;
   readonly onClose: () => void;
 }) {
+  return (
+    <FactoryFrame
+      header={
+        <>
+          <div className="min-w-0 flex-1">
+            <div className="hidden items-center gap-2 md:flex">{props.title}</div>
+          </div>
+          <Button size="sm" variant="outline" className="shrink-0" onClick={props.onClose}>
+            Back to the work
+          </Button>
+        </>
+      }
+    >
+      <div className="scrollbar-gutter-both min-h-0 min-w-0 flex-1 overflow-auto px-5 pt-5 pb-10 text-sm">
+        <div className="mx-auto max-w-3xl">
+          <h1 className="pb-1 text-xl font-semibold">Changes</h1>
+          <ChangeList project={props.project} />
+        </div>
+      </div>
+    </FactoryFrame>
+  );
+}
+
+/** Everything that went into one project, newest first. Each can be taken out on its own. */
+export function ChangeList(props: { readonly project: EnvironmentProject }) {
   const { project } = props;
   const { environmentId, id: projectId } = project;
   const now = useNow();
@@ -79,86 +104,67 @@ export function ChangesView(props: {
 
   const days = [...new Set(changes?.map(({ at }) => dayOf(at, now)))];
   return (
-    <FactoryFrame
-      header={
-        <>
-          <div className="min-w-0 flex-1">
-            <div className="hidden items-center gap-2 md:flex">{props.title}</div>
-          </div>
-          <Button size="sm" variant="outline" className="shrink-0" onClick={props.onClose}>
-            Back to the work
-          </Button>
-        </>
-      }
-    >
-      <div className="scrollbar-gutter-both min-h-0 min-w-0 flex-1 overflow-auto px-5 pt-5 pb-10 text-sm">
-        <div className="mx-auto flex max-w-3xl flex-col gap-4">
-          <div>
-            <h1 className="text-xl font-semibold">Changes</h1>
-            <p className="pt-1 text-muted-foreground">
-              Everything that went into {project.title}. Take one thing out, and the rest stays.
-            </p>
-          </div>
-          {error ? (
-            <p role="alert" className="wrap-anywhere text-warning-foreground">
-              {error}
-            </p>
-          ) : null}
-          {notice ? (
-            <NoticeBar
-              key={notice.message}
-              notice={notice}
-              onUndo={() => undefined}
-              onOnline={() => setOnline(true)}
-            />
-          ) : null}
-          {online ? (
-            <PutOnline
-              projects={[project]}
-              start={projectKey(project)}
-              onClose={() => setOnline(false)}
-            />
-          ) : null}
-          {changes === undefined && error === null ? (
-            <p role="status" className="text-muted-foreground">
-              Loading your changes…
-            </p>
-          ) : changes === null ? (
-            <p className="text-muted-foreground">
-              This project keeps no saved versions yet, so there is nothing to undo. Ask a chat to
-              set up Git and save a first version.
-            </p>
-          ) : changes?.length === 0 ? (
-            <p className="text-muted-foreground">Nothing went in yet.</p>
-          ) : null}
-          {days.map((day) => (
-            <section key={day} aria-label={day}>
-              <h2 className="flex h-8 items-center px-1 text-muted-foreground">{day}</h2>
-              <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-                {changes
-                  ?.filter(({ at }) => dayOf(at, now) === day)
-                  .map((change) => (
-                    <Row
-                      key={change.id}
-                      project={project}
-                      change={change}
-                      busy={busy === change.id}
-                      disabled={!canChange || busy !== null}
-                      onFlip={() => void flip(change)}
-                    />
-                  ))}
-              </ul>
-            </section>
-          ))}
-          {changes ? (
-            <p className="px-1 text-xs text-muted-foreground">
-              What a chat changes in your project directly shows up here once it is saved as a
-              version.
-            </p>
-          ) : null}
-        </div>
-      </div>
-    </FactoryFrame>
+    <div className="flex flex-col gap-4">
+      <p className="text-muted-foreground">
+        Everything that went into {project.title}. Take one thing out, and the rest stays.
+      </p>
+      {error ? (
+        <p role="alert" className="wrap-anywhere text-warning-foreground">
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <NoticeBar
+          key={notice.message}
+          notice={notice}
+          onUndo={() => undefined}
+          onOnline={() => setOnline(true)}
+        />
+      ) : null}
+      {online ? (
+        <PutOnline
+          projects={[project]}
+          start={projectKey(project)}
+          onClose={() => setOnline(false)}
+        />
+      ) : null}
+      {changes === undefined && error === null ? (
+        <p role="status" className="text-muted-foreground">
+          Loading your changes…
+        </p>
+      ) : changes === null ? (
+        <p className="text-muted-foreground">
+          This project keeps no saved versions yet, so there is nothing to undo. Ask a chat to set
+          up Git and save a first version.
+        </p>
+      ) : changes?.length === 0 ? (
+        <p className="text-muted-foreground">Nothing went in yet.</p>
+      ) : null}
+      {days.map((day) => (
+        <section key={day} aria-label={day}>
+          <h2 className="flex h-8 items-center px-1 text-muted-foreground">{day}</h2>
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+            {changes
+              ?.filter(({ at }) => dayOf(at, now) === day)
+              .map((change) => (
+                <Row
+                  key={change.id}
+                  project={project}
+                  change={change}
+                  busy={busy === change.id}
+                  disabled={!canChange || busy !== null}
+                  onFlip={() => void flip(change)}
+                />
+              ))}
+          </ul>
+        </section>
+      ))}
+      {changes ? (
+        <p className="px-1 text-xs text-muted-foreground">
+          What a chat changes in your project directly shows up here once it is saved as a version.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -172,6 +178,8 @@ function Row(props: {
   const { change, project } = props;
   const [files, setFiles] = useState<ReadonlyArray<JobCopyFile> | string | null>(null);
   const [open, setOpen] = useState(false);
+  // Git's own word for a first version says nothing to a person.
+  const title = change.canUndo ? change.title : "Project started";
   const show = () => {
     setOpen(!open);
     if (Array.isArray(files)) return;
@@ -189,7 +197,7 @@ function Row(props: {
   return (
     <li className="flex flex-col gap-3 px-3 py-2.5">
       <div className="flex min-h-9 items-center gap-3">
-        <TitleEmoji title={change.title} className="size-5" />
+        <TitleEmoji title={title} className="size-5" />
         <span className="min-w-0 flex-1">
           <span
             className={cn(
@@ -197,7 +205,7 @@ function Row(props: {
               change.undone && "text-muted-foreground line-through",
             )}
           >
-            {change.title}
+            {title}
           </span>
           <span className="block text-xs text-muted-foreground">
             {time}, {change.taskId === null ? "saved version" : "from a job"}

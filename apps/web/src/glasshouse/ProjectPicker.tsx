@@ -7,10 +7,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
+import { projectKey } from "./openProject";
 import { TitleEmoji } from "./TitleEmoji";
 
-export const projectKey = (project: Pick<EnvironmentProject, "environmentId" | "id">) =>
-  `${project.environmentId}:${project.id}`;
+export { projectKey };
 
 /** The planner's own hidden project holds tasks, not an app. */
 export const isRealProject = (project: Pick<EnvironmentProject, "workspaceRoot">) =>

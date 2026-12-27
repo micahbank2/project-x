@@ -5,9 +5,12 @@
  * What a name is about wins over what is done to it: "Fix the login page" is about the login.
  */
 
+/** The name that stands for chats outside any project. It picks an emoji and is never shown. */
+export const NO_PROJECT = "No project";
+
 /** Two or more words that mean something else together. */
 const PHRASES: ReadonlyArray<readonly [string, string]> = [
-  ["no project", "💬"],
+  [NO_PROJECT.toLowerCase(), "💬"],
   ["sign in", "🔑"],
   ["sign up", "📝"],
   ["log in", "🔑"],

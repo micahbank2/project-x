@@ -18,6 +18,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { boardOf, doneToday, type JobCard } from "./factory";
 import { ChangesView } from "./ChangesView";
 import { decisionsOf, whyHere, type Decision } from "./inbox";
+import { FACTORY_PROJECT_KEY } from "./openProject";
 import { OpenJob } from "./OpenJob";
 import { FactoryFrame } from "./FactoryFrame";
 import { FactorySetUp } from "./FactorySetUp";
@@ -31,7 +32,6 @@ import { useFactoryFacts } from "./useFactoryFacts";
 import { useNow } from "./useNow";
 import { useWorkerTasks } from "./useWorkerTasks";
 
-const PROJECT_KEY = "project-x.factory.project";
 const DONE_SHOWN = 3;
 /** The job panel wants a chat to belong to, and a project without a lead has none to give. */
 const NO_CHAT = ThreadId.make("factory");
@@ -40,7 +40,7 @@ const NO_CHAT = ThreadId.make("factory");
 export function FactoryView({ viewSwitch }: { readonly viewSwitch: ReactNode }) {
   const projects = useProjects().filter(isRealProject);
   const lists = useBotSectionLists([...new Set(projects.map((project) => project.environmentId))]);
-  const [stored, setStored] = useLocalStorage(PROJECT_KEY, "", Schema.String);
+  const [stored, setStored] = useLocalStorage(FACTORY_PROJECT_KEY, "", Schema.String);
   const [, openJob] = useOpenJob();
   const leadOf = (project: EnvironmentProject) =>
     lists
