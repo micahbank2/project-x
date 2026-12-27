@@ -1,8 +1,9 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { filePreviewShowChangeMessage } from "@t3tools/shared/htmlRender";
 import type { JobCopyState } from "@t3tools/tasks-contracts/v1";
 import { MonitorIcon, SmartphoneIcon, XIcon } from "lucide-react";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { lazy, type ReactNode, Suspense, type SyntheticEvent, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../components/ui/dialog";
@@ -52,20 +53,30 @@ export function SeeIt(props: SeeItProps) {
 }
 
 function Page(props: SeeItProps) {
+  const { words } = props.page;
+  // The page is another origin's, so it has to be asked to scroll to what is new.
+  const showChange = (event: SyntheticEvent) => {
+    if (words?.length && event.target instanceof HTMLIFrameElement)
+      event.target.contentWindow?.postMessage(filePreviewShowChangeMessage(words), "*");
+  };
   return (
-    <Suspense fallback={<p className="p-3 text-muted-foreground">Opening the page…</p>}>
-      <PagePreview
-        environmentId={props.environmentId}
-        threadRef={
-          props.threadId === null ? undefined : scopeThreadRef(props.environmentId, props.threadId)
-        }
-        draft={props.threadId === null}
-        absolutePath={props.page.path}
-        workspaceRoot={props.page.folder}
-        title={props.title}
-        workspaceMutationId={props.version ?? null}
-      />
-    </Suspense>
+    <div className="contents" onLoadCapture={showChange}>
+      <Suspense fallback={<p className="p-3 text-muted-foreground">Opening the page…</p>}>
+        <PagePreview
+          environmentId={props.environmentId}
+          threadRef={
+            props.threadId === null
+              ? undefined
+              : scopeThreadRef(props.environmentId, props.threadId)
+          }
+          draft={props.threadId === null}
+          absolutePath={props.page.path}
+          workspaceRoot={props.page.folder}
+          title={props.title}
+          workspaceMutationId={props.version ?? null}
+        />
+      </Suspense>
+    </div>
   );
 }
 

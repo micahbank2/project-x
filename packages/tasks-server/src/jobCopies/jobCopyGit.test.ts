@@ -69,6 +69,21 @@ const status = (root: string) => git(root, ["status", "--porcelain"]).stdout;
 const log = (root: string) => git(root, ["log", "--format=%s"]).stdout.trim().split("\n");
 
 it.layer(NodeServices.layer)("a job's own copy", (it) => {
+  it.effect("says which words a page gained, so the preview can open at them", () =>
+    Effect.gen(function* () {
+      const { root, jobs, copy, file } = yield* setUp();
+      file(root, "index.html").write("<p>Hours</p>\n<p>Hours <b>9 to 2</b></p>\n");
+      git(root, ["add", "."]);
+      git(root, ["commit", "-m", "Page"]);
+      const path = yield* copy();
+      file(path, "index.html").write(
+        '<p>Hours</p>\n<p>Hours <b>9 to 3</b></p>\n<p class="new">Cash &amp; bags</p>\n',
+      );
+      const { page } = yield* jobs.look(root, TASK, true);
+      assert.deepEqual(page?.words, ["9 to 3", "Cash & bags"]);
+    }),
+  );
+
   it.effect(
     "keeps the project as it is until the work is added, then saves it as one version",
     () =>

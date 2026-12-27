@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import { makeChangeGit } from "./changeGit.ts";
+import { newWords } from "./newWords.ts";
 
 export interface GitOutput {
   readonly exitCode: number;
@@ -282,6 +283,29 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
     return null;
   });
 
+  const pageWithWords = Effect.fn("jobCopyGit.pageWithWords")(function* (
+    root: string,
+    folder: string,
+    files: ReadonlyArray<JobCopyFile>,
+    from: string,
+    to: string,
+  ) {
+    const page = yield* pageOf(folder, files);
+    if (page === null) return null;
+    const { stdout } = yield* run(root, [
+      "diff",
+      "--unified=0",
+      "--no-renames",
+      "--no-ext-diff",
+      "--no-color",
+      from,
+      to,
+      "--",
+      `:(top,literal)${path.relative(folder, page.path)}`,
+    ]);
+    return { ...page, words: newWords(stdout) };
+  });
+
   /** Writes what differs between two commits into a folder. Git checks all of it before it writes. */
   const applyBetween = Effect.fn("jobCopyGit.applyBetween")(function* (
     folder: string,
@@ -332,7 +356,7 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
         files,
         clashes: [],
         newer: null,
-        page: folder === null ? null : yield* pageOf(folder, files),
+        page: folder === null ? null : yield* pageWithWords(root, folder, files, ours, tree),
       } satisfies JobCopyState;
     }
     // The project already has all of it, so nothing waits any more.

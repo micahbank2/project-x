@@ -17,6 +17,7 @@ import {
   FILE_PREVIEW_SCROLL_METHOD,
   FILE_PREVIEW_RESTORE_SCROLL_METHOD,
   FILE_PREVIEW_SCROLL_RESTORED_METHOD,
+  FILE_PREVIEW_SHOW_CHANGE_METHOD,
 } from "./htmlRender/protocol.ts";
 import {
   base as baseCss,
@@ -619,4 +620,9 @@ export function filePreviewRestoreScrollMessage(scroll: FilePreviewScroll) {
     method: FILE_PREVIEW_RESTORE_SCROLL_METHOD,
     params: { x: scroll.x, y: scroll.y },
   } as const;
+}
+
+/** Asks a preview page to scroll to the first of these words that it shows. */
+export function filePreviewShowChangeMessage(texts: ReadonlyArray<string>) {
+  return { jsonrpc: "2.0", method: FILE_PREVIEW_SHOW_CHANGE_METHOD, params: { texts } } as const;
 }
