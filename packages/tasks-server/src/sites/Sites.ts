@@ -115,6 +115,7 @@ export const makeSites = Effect.gen(function* () {
     return {
       files: content.problem === null ? content.files.map((file) => file.path) : null,
       problem: content.problem,
+      page: content.problem === null ? content.page : null,
       warnings: content.problem === null ? content.warnings : [],
       digest,
       site:

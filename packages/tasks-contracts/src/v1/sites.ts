@@ -6,6 +6,8 @@ export const SiteState = Schema.Struct({
   /** The files that would be public. Null while `problem` says why nothing can go online. */
   files: Schema.NullOr(Schema.Array(Schema.String)),
   problem: Schema.NullOr(Schema.String),
+  /** The first page's place in the project's folder. An older computer leaves it out. */
+  page: Schema.optional(Schema.NullOr(Schema.String)),
   /** Things to check before anyone sees the page. */
   warnings: Schema.Array(Schema.String),
   /** Stands for the exact content of `files`, so what goes online is what the person saw. */

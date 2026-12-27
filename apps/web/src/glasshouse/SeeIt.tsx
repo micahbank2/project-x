@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { JobCopyState } from "@t3tools/tasks-contracts/v1";
 import { MonitorIcon, SmartphoneIcon, XIcon } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../components/ui/dialog";
@@ -17,27 +17,35 @@ const PagePreview = lazy(() =>
 
 interface SeeItProps {
   readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
+  /** Null for a page in the project's own folder, which `page.path` is then relative to. */
+  readonly threadId: ThreadId | null;
   readonly page: NonNullable<JobCopyState["page"]>;
   readonly title: string;
+  /** Changes when the page does, so an open page shows the new version. */
+  readonly version?: string | null;
+  readonly className?: string;
+  readonly children?: ReactNode;
 }
 
-/** The finished page itself, from the job's own copy, before any of it is in the app. */
+/** A page as a browser shows it: a job's own copy before it is added, or the project itself. */
 export function SeeIt(props: SeeItProps) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex h-96 flex-col overflow-hidden rounded-lg border border-border bg-background">
+      <div
+        className={cn(
+          "flex h-96 flex-col overflow-hidden rounded-lg border border-border bg-background",
+          props.className,
+        )}
+      >
         <Page {...props} />
       </div>
-      <Button
-        size="sm"
-        variant="ghost-muted"
-        className="-ms-2.5 self-start"
-        onClick={() => setOpen(true)}
-      >
-        See it bigger
-      </Button>
+      <div className="-ms-2.5 flex flex-wrap items-center">
+        <Button size="sm" variant="ghost-muted" onClick={() => setOpen(true)}>
+          See it bigger
+        </Button>
+        {props.children}
+      </div>
       {open ? <BigView {...props} onClose={() => setOpen(false)} /> : null}
     </div>
   );
@@ -48,12 +56,14 @@ function Page(props: SeeItProps) {
     <Suspense fallback={<p className="p-3 text-muted-foreground">Opening the page…</p>}>
       <PagePreview
         environmentId={props.environmentId}
-        threadRef={scopeThreadRef(props.environmentId, props.threadId)}
-        draft={false}
+        threadRef={
+          props.threadId === null ? undefined : scopeThreadRef(props.environmentId, props.threadId)
+        }
+        draft={props.threadId === null}
         absolutePath={props.page.path}
         workspaceRoot={props.page.folder}
         title={props.title}
-        workspaceMutationId={null}
+        workspaceMutationId={props.version ?? null}
       />
     </Suspense>
   );

@@ -25,6 +25,8 @@ export type SiteContent =
   | { readonly problem: string }
   | {
       readonly problem: null;
+      /** Where the first page is in the project's folder. */
+      readonly page: string;
       readonly files: ReadonlyArray<SiteFile>;
       readonly warnings: ReadonlyArray<string>;
       readonly digest: string;
@@ -161,6 +163,7 @@ export const readSite = Effect.fn("readSite")(function* (root: string) {
   const madeUp = html.map(({ text }) => MADE_UP.exec(text)?.[0]).find(Boolean);
   return {
     problem: null,
+    page: first,
     files,
     warnings: [
       ...(unfinished ? [`The page still says "${unfinished}" somewhere.`] : []),

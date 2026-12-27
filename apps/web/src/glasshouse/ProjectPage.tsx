@@ -9,7 +9,7 @@ import type {
 } from "@t3tools/client-runtime/state/models";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import { isListedThreadLineage, type ScheduledTask, type ThreadId } from "@t3tools/contracts";
-import type { TaskAutomationListItem } from "@t3tools/tasks-contracts/v1";
+import type { SiteState, TaskAutomationListItem } from "@t3tools/tasks-contracts/v1";
 import { useBotSectionLists, useBotStatus } from "@t3tools/tasks-web/botData";
 import { readTasksWebAccess, readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { useLocation, useRouter } from "@tanstack/react-router";
@@ -32,7 +32,7 @@ import { ChangeList } from "./ChangesView";
 import { DecisionDetail } from "./DecisionDetail";
 import { boardOf, doneToday } from "./factory";
 import { FactoryFrame } from "./FactoryFrame";
-import { type Decision, decisionsOf } from "./inbox";
+import { type Decision, decisionsOf, type EnvironmentTasks } from "./inbox";
 import { displayTitle, needsYou, timeOf } from "./model";
 import { type Notice, NoticeBar } from "./NoticeBar";
 import { openFactory, openTasksSection, projectKey } from "./openProject";
@@ -47,6 +47,7 @@ import {
 } from "./projectSchedule";
 import { bringBack, isPutAside, putAside, tomorrowMorning, usePutAside } from "./putAside";
 import { PutOnline } from "./PutOnline";
+import { SeeIt } from "./SeeIt";
 import { isLead } from "./SetUpLead";
 import { TitleEmoji } from "./TitleEmoji";
 import { formatAgo } from "./time";
@@ -214,6 +215,7 @@ function Overview(props: {
   );
   const leadBusy = useBotStatus(environmentId, lead).state === "working";
   const aside = usePutAside();
+  const made = useMadeSoFar(project, here);
   const { automations, messages } = useProjectSchedule(project);
   const board = boardOf({
     environmentId,
@@ -256,7 +258,7 @@ function Overview(props: {
         ) : null}
       </div>
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <NeedsYou project={project} decisions={decisions} />
+        <NeedsYou project={project} decisions={decisions} made={made} />
         <div className="flex min-w-0 flex-col gap-5">
           <Part title="Working now" empty="Nobody right now.">
             {[
@@ -293,7 +295,9 @@ function Overview(props: {
               <Line
                 key={task.id}
                 title={task.title}
-                side={clock(timeOf(task.triggerChangedAt))}
+                side={
+                  made?.takenOut.has(task.id) ? "Taken out" : clock(timeOf(task.triggerChangedAt))
+                }
                 onOpen={() => props.show("changes")}
               />
             ))}
@@ -308,7 +312,7 @@ function Overview(props: {
               />
             ))}
           </Part>
-          <Online project={project} />
+          {made?.site?.site ? <Online url={made.site.site.url} /> : null}
         </div>
       </div>
     </>
@@ -352,12 +356,13 @@ function Line(props: {
   );
 }
 
-/** The first decision, answered right here. The next one follows. */
+/** The first decision, answered right here. The next one follows. With none, the project's page. */
 function NeedsYou(props: {
   readonly project: EnvironmentProject;
   readonly decisions: ReadonlyArray<Decision>;
+  readonly made: MadeSoFar | null;
 }) {
-  const { project } = props;
+  const { project, made } = props;
   const openChat = useOpenChat();
   const [notice, setNotice] = useState<Notice | null>(null);
   // An answer takes a moment to come back, so an answered question is not asked again.
@@ -420,7 +425,22 @@ function NeedsYou(props: {
             <p className="text-center text-muted-foreground">1 of {waiting.length}</p>
           ) : null}
         </>
-      ) : (
+      ) : made?.site?.page ? (
+        <SeeIt
+          environmentId={project.environmentId}
+          threadId={null}
+          page={{ folder: project.workspaceRoot, path: made.site.page }}
+          title={project.title}
+          version={made.site.digest}
+          className="h-[34rem]"
+        >
+          {made.site.site ? null : (
+            <Button size="sm" variant="ghost-muted" onClick={() => setOnline(true)}>
+              Put it online
+            </Button>
+          )}
+        </SeeIt>
+      ) : made === null ? null : (
         <p className="rounded-xl border border-dashed border-border p-4 text-muted-foreground">
           Questions and finished work from this project show up here.
         </p>
@@ -429,23 +449,42 @@ function NeedsYou(props: {
   );
 }
 
-function Online({ project }: { readonly project: EnvironmentProject }) {
+interface MadeSoFar {
+  readonly site: SiteState | null;
+  /** Finished jobs whose work was taken out again. */
+  readonly takenOut: ReadonlySet<string>;
+}
+
+/** The project's page and what was taken out of it. Reads again after each change to its jobs. */
+function useMadeSoFar(
+  project: EnvironmentProject,
+  jobs: EnvironmentTasks | undefined,
+): MadeSoFar | null {
   const { environmentId, id: projectId } = project;
-  const [url, setUrl] = useState<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the project's computer whether its page is online
+  const [made, setMade] = useState<MadeSoFar | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the project's computer again after each change there
   useEffect(() => {
+    if (jobs === undefined) return;
     let stale = false;
-    readTasksWebClient(environmentId)
-      .agents.siteLook({ projectId })
-      .then(
-        ({ site }) => !stale && setUrl(site?.url ?? null),
-        () => undefined,
+    const { agents } = readTasksWebClient(environmentId);
+    void Promise.all([
+      agents.siteLook({ projectId }).catch(() => null),
+      agents.projectChanges({ projectId }).catch(() => null),
+    ]).then(([site, changed]) => {
+      if (stale) return;
+      const out = (changed?.changes ?? []).flatMap((change) =>
+        change.undone && change.taskId !== null ? [change.taskId] : [],
       );
+      setMade({ site, takenOut: new Set(out) });
+    });
     return () => {
       stale = true;
     };
-  }, [environmentId, projectId]);
-  if (url === null) return null;
+  }, [environmentId, projectId, jobs]);
+  return made;
+}
+
+function Online({ url }: { readonly url: string }) {
   return (
     <section aria-label="Online">
       <h3 className="px-2 text-muted-foreground">Online</h3>
