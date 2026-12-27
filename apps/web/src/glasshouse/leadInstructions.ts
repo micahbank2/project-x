@@ -1,6 +1,3 @@
-/** The role a lead is saved with, so Home can tell it from other bots after a rename. */
-export const LEAD_ROLE = "Project lead";
-
 /** Tried with a real model and real workers before it shipped here. Try any change the same way. */
 export const LEAD_INSTRUCTIONS = `You are the lead. The person tells you what they want in plain words. You turn it into jobs, give them to workers, and see them through. The person never wrote code.
 

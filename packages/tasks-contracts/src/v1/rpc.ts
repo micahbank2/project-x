@@ -56,9 +56,12 @@ import {
   TaskScheduleWriteResult,
 } from "./schedule.ts";
 import {
+  FactoryGiveTicketInput,
   FactoryLookInput,
   FactoryLookResult,
+  FactoryPickUpInput,
   FactorySaveInput,
+  FactoryTicketsResult,
   PausedProjectsResult,
   PauseProjectInput,
 } from "./factory.ts";
@@ -197,6 +200,9 @@ export const TASK_AGENTS_RPC_METHODS = {
   pauseProject: `${TASK_AGENTS_RPC_NAMESPACE}.pauseProject`,
   factoryLook: `${TASK_AGENTS_RPC_NAMESPACE}.factoryLook`,
   factorySave: `${TASK_AGENTS_RPC_NAMESPACE}.factorySave`,
+  factoryTickets: `${TASK_AGENTS_RPC_NAMESPACE}.factoryTickets`,
+  factoryPickUp: `${TASK_AGENTS_RPC_NAMESPACE}.factoryPickUp`,
+  factoryGiveTicket: `${TASK_AGENTS_RPC_NAMESPACE}.factoryGiveTicket`,
 } as const;
 
 export const TASK_AUTOMATIONS_RPC_METHODS = {
@@ -539,6 +545,22 @@ export const TaskAgentsFactorySaveRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.factory
   error: TaskError,
 });
 
+export const TaskAgentsFactoryTicketsRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.factoryTickets, {
+  payload: FactoryLookInput,
+  success: FactoryTicketsResult,
+  error: TaskError,
+});
+export const TaskAgentsFactoryPickUpRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.factoryPickUp, {
+  payload: FactoryPickUpInput,
+  success: FactoryTicketsResult,
+  error: TaskError,
+});
+export const TaskAgentsFactoryGiveTicketRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.factoryGiveTicket, {
+  payload: FactoryGiveTicketInput,
+  success: FactoryTicketsResult,
+  error: TaskError,
+});
+
 export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsUpsertRpc,
   TaskAgentsSearchRpc,
@@ -557,6 +579,9 @@ export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsPauseProjectRpc,
   TaskAgentsFactoryLookRpc,
   TaskAgentsFactorySaveRpc,
+  TaskAgentsFactoryTicketsRpc,
+  TaskAgentsFactoryPickUpRpc,
+  TaskAgentsFactoryGiveTicketRpc,
 );
 
 export const TaskAutomationsUpsertRpc = Rpc.make(TASK_AUTOMATIONS_RPC_METHODS.upsert, {

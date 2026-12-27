@@ -858,7 +858,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   UserInstructions.layer,
   FreeAgentSetup.layer,
   // Product features see every core runtime service; their services reach the routes.
-  productFeatureLayer,
+  productFeatureLayer.pipe(
+    Layer.provide(layerIssueService.pipe(Layer.provide(RuntimeLayer.layerProjectService))),
+  ),
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
   ProviderTelemetry.layerProviderStatusTelemetry,
   ProviderTelemetry.layerProviderInstallTelemetry,

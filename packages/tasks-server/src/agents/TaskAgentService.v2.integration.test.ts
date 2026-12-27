@@ -96,6 +96,7 @@ import * as IdAllocator from "../../../provider-core/src/server/IdAllocator.ts";
 import { limitRecoveryCommand } from "../../../../apps/server/src/orchestration-v2/usageLimitRecovery.ts";
 import { checkpointWorkspace } from "../../../provider-testing/src/replayWorkspace.ts";
 import {
+  IssueService,
   composeExperimentalServerFeatures,
   productFeatureLayer,
   productMcpToolsLayer,
@@ -555,6 +556,8 @@ function makeLayer(
           }),
       }),
     ),
+    // No test here reads tickets, so a call would fail its test.
+    Layer.provideMerge(Layer.succeed(IssueService, {} as never)),
     Layer.provideMerge(Layer.succeed(ServerConfig, { baseDir: cwd, stateDir: cwd } as never)),
     // A custom instance id runs only when it is configured.
     Layer.provideMerge(

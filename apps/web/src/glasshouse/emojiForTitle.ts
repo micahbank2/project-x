@@ -82,7 +82,7 @@ const TOPICS: Readonly<Record<string, string>> = {
   "🎸": "guitar band",
   "🎧": "podcast audio",
   "🎬": "movie film video documentary",
-  "📺": "tv show stream",
+  "📺": "tv stream",
   "📸": "photo photos image picture camera gallery screenshot",
   "🎨": "design color theme style logo brand art css",
   "✏️": "typo wording copy rename",

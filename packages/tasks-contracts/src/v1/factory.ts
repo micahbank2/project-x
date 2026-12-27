@@ -1,7 +1,7 @@
-import { ModelSelection, ProjectId } from "@t3tools/contracts";
+import { IsoDateTime, ModelSelection, ProjectId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
-import { TaskAgentId } from "./agents.ts";
+import { type TaskAgent, TaskAgentId } from "./agents.ts";
 
 export const PausedProjectsResult = Schema.Struct({ projectIds: Schema.Array(Schema.String) });
 export type PausedProjectsResult = typeof PausedProjectsResult.Type;
@@ -52,3 +52,37 @@ export const TESTING_STATUS = "Testing";
 /** What a worker says when the job is ready for the person. */
 export const READY_STATUS = "To Verify";
 export const NEEDS_PERSON_STATUS = "Needs You";
+
+/** The role a lead is saved with, so it can be told from other bots after a rename. */
+export const LEAD_ROLE = "Project lead";
+
+export const isLeadAgent = (agent: Pick<TaskAgent, "name" | "config">) =>
+  agent.config.role === LEAD_ROLE || agent.name.trim().toLowerCase() === "lead";
+
+/** An open ticket in the project's own GitHub repository. */
+export const FactoryTicket = Schema.Struct({
+  /** Its number, as GitHub names it. */
+  key: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+  /** Who wrote it, or null for the person signed in to GitHub on this computer. */
+  from: Schema.NullOr(Schema.String),
+  createdAt: IsoDateTime,
+  /** The lead was told about it. */
+  given: Schema.Boolean,
+});
+export type FactoryTicket = typeof FactoryTicket.Type;
+
+export const FactoryTicketsResult = Schema.Struct({
+  /** Null when the project is not on GitHub. */
+  repository: Schema.NullOr(Schema.String),
+  tickets: Schema.Array(FactoryTicket),
+  /** Whether new tickets by the person go to the lead by themselves. */
+  pickUp: Schema.Boolean,
+  /** Why the tickets could not be read, in words for the person. */
+  problem: Schema.NullOr(Schema.String),
+});
+export type FactoryTicketsResult = typeof FactoryTicketsResult.Type;
+
+export const FactoryPickUpInput = Schema.Struct({ projectId: ProjectId, on: Schema.Boolean });
+export const FactoryGiveTicketInput = Schema.Struct({ projectId: ProjectId, key: Schema.String });

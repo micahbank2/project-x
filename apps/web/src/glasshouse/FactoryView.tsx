@@ -24,6 +24,7 @@ import { PanelEdge, usePanelWidth } from "./PanelEdge";
 import { HeaderProjectSelect, isRealProject, projectKey } from "./ProjectPicker";
 import { isLead, LeadForm } from "./SetUpLead";
 import { formatAgo } from "./time";
+import { TicketList } from "./TicketList";
 import { TitleEmoji } from "./TitleEmoji";
 import { useFactoryFacts } from "./useFactoryFacts";
 import { useNow } from "./useNow";
@@ -322,6 +323,12 @@ function ProjectFactory(props: {
             {jobs.loading ? "Checking your workers…" : "This project's jobs aren't available now."}
           </p>
         ) : null}
+        <TicketList
+          environmentId={environmentId}
+          projectId={project.id}
+          hasLead={lead !== null}
+          now={now}
+        />
         <DoneToday tasks={done} now={now} opened={opened} onOpen={toggle} />
       </div>
       {opened === null ? null : (

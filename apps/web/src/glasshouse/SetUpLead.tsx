@@ -1,7 +1,13 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { DEFAULT_RUNTIME_MODE, type VcsStatusResult } from "@t3tools/contracts";
-import { type Bot, defaultBotAppearance, TaskAgentId } from "@t3tools/tasks-contracts/v1";
+import {
+  type Bot,
+  defaultBotAppearance,
+  isLeadAgent,
+  LEAD_ROLE,
+  TaskAgentId,
+} from "@t3tools/tasks-contracts/v1";
 import { botsChanged, useBotSectionLists } from "@t3tools/tasks-web/botData";
 import { readTasksWebAccess, readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { useNavigate } from "@tanstack/react-router";
@@ -24,11 +30,10 @@ import { useEnvironmentProviders } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
 import { vcsEnvironment } from "../state/vcs";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { hasEarlierInstructions, LEAD_INSTRUCTIONS, LEAD_ROLE } from "./leadInstructions";
+import { hasEarlierInstructions, LEAD_INSTRUCTIONS } from "./leadInstructions";
 import { isRealProject, projectKey, ProjectPicker } from "./ProjectPicker";
 
-export const isLead = (bot: Bot) =>
-  bot.agent.config.role === LEAD_ROLE || bot.agent.name.trim().toLowerCase() === "lead";
+export const isLead = (bot: Bot) => isLeadAgent(bot.agent);
 
 /** Why jobs in this project would get no copy of their own, and so change the app right away. */
 function withoutCopies(

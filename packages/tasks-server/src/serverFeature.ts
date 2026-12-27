@@ -16,6 +16,7 @@ import { TaskToolContextResolverLive } from "./context/TaskToolContextResolver.t
 import { JobCopiesLive } from "./jobCopies/JobCopies.ts";
 import { FactorySetupsLive } from "./factory/FactorySetups.ts";
 import { PausedProjectsLive } from "./factory/PausedProjects.ts";
+import { TicketsLive } from "./factory/Tickets.ts";
 import { SitesLive } from "./sites/Sites.ts";
 import { InboxProjectLive } from "./inbox/InboxProject.ts";
 import {
@@ -62,7 +63,7 @@ export const TaskServicesLive = TaskToolServiceLive.pipe(
       SitesLive,
       InboxProjectLive,
       TaskScheduleServiceLive,
-      BotMentions.layer.pipe(Layer.provideMerge(Bots.layer)),
+      Layer.merge(BotMentions.layer, TicketsLive).pipe(Layer.provideMerge(Bots.layer)),
       InstructionUpdatesServiceLive,
       ArtifactThumbnails.layer.pipe(Layer.provideMerge(Artifacts.layer)),
     ),

@@ -44,6 +44,7 @@ import {
 } from "../automations/automationWrites.ts";
 import { BotService } from "../bots/BotService.ts";
 import { factoryAgents, FactorySetups } from "../factory/FactorySetups.ts";
+import { Tickets } from "../factory/Tickets.ts";
 import { PausedProjects } from "../factory/PausedProjects.ts";
 import { JobCopies } from "../jobCopies/JobCopies.ts";
 import { Sites } from "../sites/Sites.ts";
@@ -467,6 +468,9 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     [TASK_AGENTS_RPC_METHODS.pauseProject]: operate,
     [TASK_AGENTS_RPC_METHODS.factoryLook]: read,
     [TASK_AGENTS_RPC_METHODS.factorySave]: operate,
+    [TASK_AGENTS_RPC_METHODS.factoryTickets]: read,
+    [TASK_AGENTS_RPC_METHODS.factoryPickUp]: operate,
+    [TASK_AGENTS_RPC_METHODS.factoryGiveTicket]: operate,
   },
   handlers: () =>
     TaskAgentsRpcGroup.toLayer(
@@ -604,6 +608,20 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
           FactorySetups.pipe(
             Effect.flatMap((setups) => setups.get(projectId)),
             Effect.map((setup) => ({ setup })),
+          ),
+        [TASK_AGENTS_RPC_METHODS.factoryTickets]: ({ projectId }) =>
+          Tickets.pipe(Effect.flatMap((tickets) => tickets.look(projectId))),
+        [TASK_AGENTS_RPC_METHODS.factoryPickUp]: ({ projectId, on }) =>
+          Tickets.pipe(
+            Effect.flatMap((tickets) =>
+              tickets.pickUp(projectId, on).pipe(Effect.andThen(tickets.look(projectId))),
+            ),
+          ),
+        [TASK_AGENTS_RPC_METHODS.factoryGiveTicket]: ({ projectId, key }) =>
+          Tickets.pipe(
+            Effect.flatMap((tickets) =>
+              tickets.give(projectId, key).pipe(Effect.andThen(tickets.look(projectId))),
+            ),
           ),
         [TASK_AGENTS_RPC_METHODS.factorySave]: ({ projectId, setup }) =>
           asTaskRpc(

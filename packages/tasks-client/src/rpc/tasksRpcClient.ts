@@ -124,6 +124,9 @@ export interface TasksWebRpcClient {
     readonly pauseProject: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.pauseProject>;
     readonly factoryLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.factoryLook>;
     readonly factorySave: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.factorySave>;
+    readonly factoryTickets: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.factoryTickets>;
+    readonly factoryPickUp: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.factoryPickUp>;
+    readonly factoryGiveTicket: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.factoryGiveTicket>;
   };
   readonly automations: {
     readonly upsert: RpcUnaryMethod<typeof TASK_AUTOMATIONS_RPC_METHODS.upsert>;
@@ -445,6 +448,27 @@ export function createTasksWebRpcClient(
         ),
       factoryLook: (input) =>
         request("agents.factoryLook", "canReadAgents", TASK_AGENTS_RPC_METHODS.factoryLook, input),
+      factoryTickets: (input) =>
+        request(
+          "agents.factoryTickets",
+          "canReadAgents",
+          TASK_AGENTS_RPC_METHODS.factoryTickets,
+          input,
+        ),
+      factoryPickUp: (input) =>
+        request(
+          "agents.factoryPickUp",
+          "canMutateAgents",
+          TASK_AGENTS_RPC_METHODS.factoryPickUp,
+          input,
+        ),
+      factoryGiveTicket: (input) =>
+        request(
+          "agents.factoryGiveTicket",
+          "canMutateAgents",
+          TASK_AGENTS_RPC_METHODS.factoryGiveTicket,
+          input,
+        ),
       factorySave: (input) =>
         request(
           "agents.factorySave",
