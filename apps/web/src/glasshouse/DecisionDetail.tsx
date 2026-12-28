@@ -382,7 +382,8 @@ function PlanDecision(
         onClick={() => void tell(BUILD_IT, true, "It's building your plan now.")}
       />
       <p className="text-xs text-muted-foreground">
-        It builds right in your project, not in a separate copy.
+        A worker of this project builds it in a separate copy. Without a worker, it builds right in
+        your project.
       </p>
       {read !== null && read.plain === null ? (
         <AnswerButton

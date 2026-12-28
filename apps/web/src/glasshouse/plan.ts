@@ -11,7 +11,9 @@ export const SAY_IT_PLAIN = `Show me this plan again, still as a plan. Don't bui
 export const changePlan = (change: string) =>
   `${change}\n\nShow me the plan again with this change, still as a plan. Don't build anything yet. ${HOW}`;
 
-export const BUILD_IT = "The plan is good. Go ahead and build it.";
+/** Without the second half, an agent asks who should build it. The person already said yes. */
+export const BUILD_IT =
+  "The plan is good, with your recommended answers for anything still open in it. Start now and don't ask me who should build it: if this project has a worker that does this kind of work, give it the whole plan as one job, and otherwise build it yourself in this chat.";
 
 const heading = (line: string) => /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/u.exec(line);
 
