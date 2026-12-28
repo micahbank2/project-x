@@ -7,6 +7,7 @@
  */
 import type { ThreadPendingApproval } from "@t3tools/client-runtime/state/thread-requests";
 import { approvalTextParts } from "@t3tools/client-runtime/state/thread-requests";
+import { commandHardToUndo, readHardToUndo } from "@t3tools/shared/hardToUndo";
 
 export type RiskKind =
   | "deletes"
@@ -974,7 +975,11 @@ function explainShell(detail: string, network: string | null): RequestExplanatio
 }
 
 /** Codex puts the folder and the site it asks for on their own lines below the command. */
-function splitCodexContext(detail: string): { command: string; network: string | null } {
+function splitCodexContext(detail: string): {
+  command: string;
+  network: string | null;
+  folder: string | undefined;
+} {
   const lines = detail.split("\n");
   let network: string | null = null;
   const site = /^network \S+ (\S+)$/u.exec(lines.at(-1) ?? "");
@@ -982,8 +987,22 @@ function splitCodexContext(detail: string): { command: string; network: string |
     network = site[1]!;
     lines.pop();
   }
-  if (lines.length > 1 && /^cwd \//u.test(lines.at(-1)!)) lines.pop();
-  return { command: lines.join("\n"), network };
+  let folder: string | undefined;
+  if (lines.length > 1 && /^cwd \//u.test(lines.at(-1)!)) folder = lines.pop()!.slice(4);
+  return { command: lines.join("\n"), network, folder };
+}
+
+/**
+ * What would be gone for good, or null for everyday work. The server says so for Claude; for the
+ * other agents, which ask on their own, the command itself is read here.
+ */
+export function hardToUndo(
+  approval: Pick<ThreadPendingApproval, "requestKind" | "detail" | "reason">,
+): string | null {
+  const said = readHardToUndo(approval.reason);
+  if (said !== null || approval.requestKind !== "command" || !approval.detail) return said;
+  const { command, folder } = splitCodexContext(approval.detail);
+  return commandHardToUndo(command, { root: folder });
 }
 
 /** A file name such as `post.ts` says nothing about publishing, so only the place counts here. */

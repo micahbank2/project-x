@@ -1523,6 +1523,43 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     });
   });
 
+  it("asks before a step that is hard to undo, even with full access, and never for good", async () => {
+    const ask = ClaudeAdapter.askBeforeHardToUndo("/work/app");
+    const run = (tool_name: string, tool_input: unknown) =>
+      ask(
+        {
+          hook_event_name: "PreToolUse",
+          session_id: "s",
+          transcript_path: "",
+          cwd: "/work/app",
+          tool_use_id: "t",
+          tool_name,
+          tool_input,
+        },
+        "t",
+        { signal: new AbortController().signal },
+      );
+    assert.deepEqual(await run("Bash", { command: "rm -rf dist && git status" }), {});
+    assert.deepEqual(await run("mcp__t3-code__t3_thread_delete", {}), {});
+    const asked = await run("Bash", { command: "git push --force" });
+    const output = "hookSpecificOutput" in asked ? asked.hookSpecificOutput : undefined;
+    assert.isTrue(output?.hookEventName === "PreToolUse" && output.permissionDecision === "ask");
+    const reason =
+      output?.hookEventName === "PreToolUse" ? output.permissionDecisionReason : undefined;
+    const presentation = ClaudeAdapter.claudeApprovalPresentation({
+      permissionMode: "bypassPermissions",
+      prompt: "git push --force",
+      callbackOptions: { decisionReason: reason ?? "" },
+    });
+    assert.deepEqual(presentation, {
+      reason: "Hard to undo: Replaces the online copy. Work that is only online is lost.",
+      options: [
+        { decision: "decline", label: "Decline" },
+        { decision: "accept", label: "Approve" },
+      ],
+    });
+  });
+
   // regression: #15892 #27854 explicit refusals stay user_reject and preserve user feedback
   it("keeps explicit user refusals as user_reject and scopes session permission updates", () => {
     const plain = ClaudeAdapter.permissionResultFromDecision({

@@ -30,9 +30,10 @@ import { Input } from "../components/ui/input";
 import { useEnvironmentScope } from "../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
-import { explainApproval } from "./explainRequest";
+import { explainApproval, hardToUndo } from "./explainRequest";
 import type { AddedChange } from "./changes";
 import { whoLooked } from "./factory";
+import { HardToUndoAnswers, HardToUndoWarning } from "./HardToUndo";
 import { splitWhy } from "./idea";
 import { isChecking, readOption, readOutput, whyHere, type Decision } from "./inbox";
 import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
@@ -289,13 +290,15 @@ function ApprovalDecision(
   const [detailsOpen, setDetailsOpen] = useState(false);
   const live = approval.responseCapability === "live";
   const explained = explainApproval(approval);
-  const showDetails = explained.showRaw || detailsOpen;
+  const loss = hardToUndo(approval);
+  const showRaw = explained.showRaw || loss !== null;
+  const showDetails = showRaw || detailsOpen;
   const buttons = DECISION_LABELS.filter(
     ({ decision }) =>
       (approval.options === undefined ||
         approval.options.some((option) => option.decision === decision)) &&
       // One press never allows more than this step when the step is risky or not understood.
-      (decision !== "acceptForSession" || !explained.showRaw),
+      (decision !== "acceptForSession" || !showRaw),
   );
   const risks = [
     ...explained.risks,
@@ -319,15 +322,20 @@ function ApprovalDecision(
     else props.onSettled(choice.settled);
   };
 
+  const says = buttons.find(({ decision }) => decision === "accept");
+  const declines = buttons.find(({ decision }) => decision === "decline");
+
   return (
     <Frame
       {...props}
-      heading="Can I do this?"
+      heading={loss === null ? "Can I do this?" : "Stop. This is hard to undo."}
       error={error}
       onOpenChat={() => props.openChat(thread.id)}
       ifYouWait="Nothing happens. This chat waits, and your other chats keep going."
     >
-      {explained.steps.length === 1 ? (
+      {loss === null ? null : <HardToUndoWarning loss={loss} />}
+      {loss !== null && (!explained.understood || explained.steps.length === 1) ? null : explained
+          .steps.length === 1 ? (
         <p>{explained.steps[0]}</p>
       ) : (
         <ol className="list-decimal space-y-1 ps-5">
@@ -337,7 +345,7 @@ function ApprovalDecision(
           ))}
         </ol>
       )}
-      {risks.length > 0 ? (
+      {loss === null && risks.length > 0 ? (
         <ul
           aria-label="Before you say yes"
           className="flex flex-col gap-1.5 rounded-xl border border-warning/30 bg-warning-surface px-3 py-2.5 text-warning-foreground"
@@ -350,14 +358,14 @@ function ApprovalDecision(
           ))}
         </ul>
       ) : null}
-      {approval.reason ? (
+      {approval.reason && loss === null ? (
         <p className="text-muted-foreground">The agent says: {approval.reason}</p>
       ) : null}
       {approval.fileChange ? (
         <FileChangePreview change={approval.fileChange} />
       ) : approval.detail ? (
         <div className="flex flex-col gap-2">
-          {explained.showRaw ? null : (
+          {showRaw ? null : (
             <Button
               size="sm"
               variant="ghost-muted"
@@ -380,18 +388,25 @@ function ApprovalDecision(
           The agent stopped before you answered. Open the chat to start it again.
         </p>
       )}
-      <div className="flex flex-col gap-2">
-        {buttons.map((choice) => (
-          <AnswerButton
-            key={choice.decision}
-            label={choice.label}
-            // Never the bright button on a risky step.
-            primary={choice.decision === "accept" && !explained.showRaw && risks.length === 0}
-            disabled={busy || !live || !canOperate}
-            onClick={() => void decide(choice)}
-          />
-        ))}
-      </div>
+      {loss !== null && says && declines ? (
+        <HardToUndoAnswers
+          disabled={busy || !live || !canOperate}
+          onAnswer={(decision) => void decide(decision === "accept" ? says : declines)}
+        />
+      ) : (
+        <div className="flex flex-col gap-2">
+          {buttons.map((choice) => (
+            <AnswerButton
+              key={choice.decision}
+              label={choice.label}
+              // Never the bright button on a risky step.
+              primary={choice.decision === "accept" && !explained.showRaw && risks.length === 0}
+              disabled={busy || !live || !canOperate}
+              onClick={() => void decide(choice)}
+            />
+          ))}
+        </div>
+      )}
     </Frame>
   );
 }

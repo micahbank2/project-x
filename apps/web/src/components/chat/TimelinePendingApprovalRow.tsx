@@ -7,6 +7,8 @@ import {
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
+import { hardToUndo } from "../../glasshouse/explainRequest";
+import { HardToUndoAnswers, HardToUndoWarning } from "../../glasshouse/HardToUndo";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -39,6 +41,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
+  const loss = hardToUndo(approval);
   const canRespond = approval.responseCapability === "live";
   return (
     <div
@@ -95,11 +98,18 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           />
         )}
       </div>
-      {approval.reason ? (
+      {loss !== null ? (
+        <HardToUndoWarning loss={loss} />
+      ) : approval.reason ? (
         <p className="text-muted-foreground select-text wrap-anywhere">{approval.reason}</p>
       ) : null}
       {canRespond ? (
-        onRespondToApproval ? (
+        !onRespondToApproval ? null : loss !== null ? (
+          <HardToUndoAnswers
+            disabled={!canOperateThread || respondingRequestIds.includes(approval.requestId)}
+            onAnswer={(decision) => void onRespondToApproval(approval.requestId, decision)}
+          />
+        ) : (
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <ComposerPendingApprovalActions
               environmentId={activeThreadEnvironmentId}
@@ -111,7 +121,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
               onRespondToApproval={onRespondToApproval}
             />
           </div>
-        ) : null
+        )
       ) : (
         <p className="text-warning-foreground">
           <T>Provider process is gone. Interrupt or restart the run to respond.</T>

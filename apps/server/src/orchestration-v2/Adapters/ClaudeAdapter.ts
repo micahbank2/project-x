@@ -94,6 +94,7 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk/sdk-tools";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the SDK takes a Node ChildProcess for the CLI.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeOS from "node:os";
 import * as NodeUtil from "node:util";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
@@ -178,6 +179,12 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
+import {
+  commandHardToUndo,
+  hardToUndoReason,
+  readHardToUndo,
+  toolHardToUndo,
+} from "@t3tools/shared/hardToUndo";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
@@ -2808,6 +2815,7 @@ export function makeClaudeQueryOptions(input: {
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
   readonly onUserPromptSubmit?: HookCallback;
+  readonly onPreToolUse?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2992,7 +3000,8 @@ export function makeClaudeQueryOptions(input: {
     ...(deviceInstructions ||
     browserInstructions ||
     input.onStop !== undefined ||
-    input.onUserPromptSubmit !== undefined
+    input.onUserPromptSubmit !== undefined ||
+    input.onPreToolUse !== undefined
       ? {
           hooks: {
             ...(deviceInstructions || browserInstructions
@@ -3017,6 +3026,9 @@ export function makeClaudeQueryOptions(input: {
             ...(input.onUserPromptSubmit === undefined
               ? {}
               : { UserPromptSubmit: [{ hooks: [input.onUserPromptSubmit] }] }),
+            ...(input.onPreToolUse === undefined
+              ? {}
+              : { PreToolUse: [{ hooks: [input.onPreToolUse] }] }),
           },
         }
       : {}),
@@ -5197,6 +5209,35 @@ const CLAUDE_NO_STANDING_GRANT_OPTIONS = [
   { decision: "accept", label: "Approve" },
 ] satisfies ReadonlyArray<ProviderApprovalOption>;
 
+/**
+ * Asks the person before a step that is hard to take back. A hook runs before every permission
+ * mode, so this also holds with Full access on, where Claude skips the permission callback.
+ */
+export function askBeforeHardToUndo(root: string | undefined): HookCallback {
+  return (input) => {
+    if (input.hook_event_name !== "PreToolUse") return Promise.resolve({});
+    const command = (input.tool_input as { readonly command?: unknown } | null)?.command;
+    const loss =
+      (input.tool_name === "Bash" || input.tool_name === "Monitor") && typeof command === "string"
+        ? commandHardToUndo(command, { root, cwd: input.cwd, home: NodeOS.homedir() })
+        : input.tool_name.startsWith("mcp__") &&
+            !input.tool_name.startsWith(CLAUDE_T3_MCP_TOOL_WILDCARD.slice(0, -1))
+          ? toolHardToUndo(input.tool_name)
+          : null;
+    return Promise.resolve(
+      loss === null
+        ? {}
+        : {
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse" as const,
+              permissionDecision: "ask" as const,
+              permissionDecisionReason: hardToUndoReason(loss),
+            },
+          },
+    );
+  };
+}
+
 export function claudeApprovalPresentation(input: {
   readonly permissionMode: PermissionMode;
   readonly prompt: string;
@@ -5216,8 +5257,10 @@ export function claudeApprovalPresentation(input: {
   // Bypass auto-allows everything it can, so any ask that still reaches the
   // callback is one bypass refused. The SDK drops the CLI's decision_reason_type,
   // leaving the matched ask rule as the only way to tell the two causes apart.
+  // The app's own check asked, and its reason already says why.
+  const hardToUndo = readHardToUndo(reason) !== null;
   const fullAccessOverride: ProviderApprovalFullAccessOverride | undefined =
-    input.permissionMode !== "bypassPermissions"
+    input.permissionMode !== "bypassPermissions" || hardToUndo
       ? undefined
       : input.callbackOptions.matchedAskRule === undefined
         ? "provider_check"
@@ -5225,7 +5268,7 @@ export function claudeApprovalPresentation(input: {
   return {
     ...(reason === "" || reason === input.prompt ? {} : { reason }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
-    ...(input.callbackOptions.suppressAlwaysAllowRule === true
+    ...(input.callbackOptions.suppressAlwaysAllowRule === true || hardToUndo
       ? { options: CLAUDE_NO_STANDING_GRANT_OPTIONS }
       : {}),
   };
@@ -15842,6 +15885,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             onElicitation,
             onStop,
             onUserPromptSubmit,
+            onPreToolUse: askBeforeHardToUndo(turnInput.runtimePolicy.cwd ?? undefined),
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),

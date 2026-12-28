@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type ProviderApprovalDecision,
+  type RuntimeRequestId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
 import {
   fullAccessOverrideExplanation,
@@ -11,6 +16,8 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
+import { hardToUndo } from "../../glasshouse/explainRequest";
+import { HardToUndoAnswers, HardToUndoWarning } from "../../glasshouse/HardToUndo";
 import { useEnvironmentScope } from "../../state/session";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -26,6 +33,24 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { approval } = entry;
+  const loss = hardToUndo(approval);
+  const answer = async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => {
+    if (!canRespond || responding) return;
+    setResponding(true);
+    setError(null);
+    const result = await respond({
+      environmentId: entry.thread.environmentId,
+      input: { threadId: entry.thread.threadId, requestId, decision },
+    });
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const failure = squashAtomCommandFailure(result);
+      setError(
+        failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`,
+      );
+    }
+    setResponding(false);
+    return result;
+  };
   return (
     <section
       aria-label={gt`Approval from ${{ title: entry.title }}`}
@@ -50,40 +75,35 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
         </p>
       ) : null}
-      {approval.reason ? <p className="mt-2 text-muted-foreground">{approval.reason}</p> : null}
+      {loss !== null ? (
+        <div className="mt-2">
+          <HardToUndoWarning loss={loss} />
+        </div>
+      ) : approval.reason ? (
+        <p className="mt-2 text-muted-foreground">{approval.reason}</p>
+      ) : null}
       {approval.fullAccessOverride ? (
         <p className="mt-2 text-muted-foreground">
           {fullAccessOverrideExplanation(approval.fullAccessOverride, messages)}
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
-        <ComposerPendingApprovalActions
-          environmentId={entry.thread.environmentId}
-          requestId={approval.requestId}
-          isResponding={responding}
-          canRespond={approval.responseCapability === "live"}
-          disabled={!canRespond}
-          options={approval.options}
-          onRespondToApproval={async (requestId, decision) => {
-            if (!canRespond || responding) return;
-            setResponding(true);
-            setError(null);
-            const result = await respond({
-              environmentId: entry.thread.environmentId,
-              input: { threadId: entry.thread.threadId, requestId, decision },
-            });
-            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-              const failure = squashAtomCommandFailure(result);
-              setError(
-                failure instanceof Error
-                  ? failure.message
-                  : gt`Failed to submit approval decision.`,
-              );
-            }
-            setResponding(false);
-            return result;
-          }}
-        />
+        {loss !== null ? (
+          <HardToUndoAnswers
+            disabled={!canRespond || responding || approval.responseCapability !== "live"}
+            onAnswer={(decision) => void answer(approval.requestId, decision)}
+          />
+        ) : (
+          <ComposerPendingApprovalActions
+            environmentId={entry.thread.environmentId}
+            requestId={approval.requestId}
+            isResponding={responding}
+            canRespond={approval.responseCapability === "live"}
+            disabled={!canRespond}
+            options={approval.options}
+            onRespondToApproval={answer}
+          />
+        )}
       </div>
       {error !== null ? (
         <p role="alert" className="mt-2 text-destructive">

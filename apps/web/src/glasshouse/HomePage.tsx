@@ -1,4 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
@@ -10,9 +12,11 @@ import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { isElectron } from "../env";
 import { cn } from "../lib/utils";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
+import { environmentThreadDetails } from "../state/threads";
 import { buildThreadRouteParams } from "../threadRoutes";
 import type { AddedChange } from "./changes";
 import { DecisionDetail } from "./DecisionDetail";
+import { hardToUndo } from "./explainRequest";
 import { decisionGroup, decisionsOf, whyHere, type Decision, type DecisionGroup } from "./inbox";
 import { type Notice, NoticeBar } from "./NoticeBar";
 import { PanelEdge, usePanelWidth } from "./PanelEdge";
@@ -294,15 +298,19 @@ function DecisionRow(props: {
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{decision.title}</span>
         <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-          <span
-            className={cn(
-              "shrink-0 rounded-sm bg-foreground/6 px-1",
-              pressing && "text-warning-foreground",
-              decision.kind === "check" && "text-success-foreground",
-            )}
-          >
-            {whyHere(decision).short}
-          </span>
+          {decision.source === "chat" && decision.kind === "ok" ? (
+            <OkLabel thread={decision.thread} />
+          ) : (
+            <span
+              className={cn(
+                "shrink-0 rounded-sm bg-foreground/6 px-1",
+                pressing && "text-warning-foreground",
+                decision.kind === "check" && "text-success-foreground",
+              )}
+            >
+              {whyHere(decision).short}
+            </span>
+          )}
           {decision.projectTitle ? <span className="truncate">{decision.projectTitle}</span> : null}
         </span>
       </span>
@@ -310,5 +318,27 @@ function DecisionRow(props: {
         {decision.since > 0 ? formatAgo(new Date(decision.since).toISOString()) : null}
       </span>
     </button>
+  );
+}
+
+/** The list's label for a request, red when the step is hard to undo. */
+function OkLabel(props: { readonly thread: EnvironmentThreadShell }) {
+  const { thread } = props;
+  const pending = useAtomValue(
+    environmentThreadDetails.pendingRequestsAtom(scopeThreadRef(thread.environmentId, thread.id)),
+  );
+  const approval = pending?.approvals[0];
+  const red = approval !== undefined && hardToUndo(approval) !== null;
+  return (
+    <span
+      className={cn(
+        "shrink-0 rounded-sm px-1",
+        red
+          ? "bg-error-surface font-medium text-destructive-foreground"
+          : "bg-foreground/6 text-warning-foreground",
+      )}
+    >
+      {red ? "Hard to undo" : "Needs your OK"}
+    </span>
   );
 }

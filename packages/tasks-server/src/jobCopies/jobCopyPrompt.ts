@@ -22,6 +22,7 @@ You should check:
 
 - Write one short plain sentence for each point, at most four points in a list. Leave out a list that has nothing in it.
 - Under Checked, put only what you really did in this run. Reading the code is not trying it.
+- Under You should check, put at most two points, and only ones that need the person's own judgement. A note that asks nothing of them goes under Not checked, or is left out.
 - When the output already has these lists, keep one set: add your own points and take out what is no longer true.
 `;
 }
