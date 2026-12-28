@@ -563,7 +563,7 @@ function makeLayer(
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.mock(TerminalManager)({}),
-        Layer.mock(PortDiscovery)({ retain: Effect.void }),
+        Layer.mock(PortDiscovery)({ retain: Effect.void, trackAgent: () => () => undefined }),
       ),
     ),
     Layer.provideMerge(Layer.succeed(ServerConfig, { baseDir: cwd, stateDir: cwd } as never)),
