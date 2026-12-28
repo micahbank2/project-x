@@ -64,7 +64,20 @@ describe("what a worker does now", () => {
     const old = { ...change("old.html"), runId: "run-0" } as Item;
     const live = look([old, change("new.html")]);
     expect(live?.before.map(({ says }) => says)).toEqual(["Changed new.html"]);
-    expect(live?.now.says).toBe("Thinking");
+    expect(live?.now.says).toBe("Thinking, after changing new.html");
+  });
+
+  it("leaves out housekeeping and commands it can't put in words", () => {
+    const tool = (toolName: string) => item({ type: "dynamic_tool", toolName, input: {} });
+    const live = look([
+      change("a.html"),
+      command("x=$(foo) | bar", { status: "failed" }),
+      tool("ToolSearch"),
+      tool("mcp__t3-code__task_get"),
+      tool("TodoWrite"),
+    ]);
+    expect(live?.before.map(({ says }) => says)).toEqual(["Changed a.html"]);
+    expect(look([command("make", { description: "Check the total" })])?.now.says).toBe("Thinking");
   });
 
   it("joins repeats, counts files once and keeps its place on its list", () => {

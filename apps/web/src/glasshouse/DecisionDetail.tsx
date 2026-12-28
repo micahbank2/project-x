@@ -40,6 +40,7 @@ import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
 import { readReceipt } from "./receipt";
 import { ReceiptList } from "./ReceiptList";
 import { SeeIt } from "./SeeIt";
+import { StoryView } from "./StoryView";
 import { TitleEmoji } from "./TitleEmoji";
 import { formatAgo } from "./time";
 
@@ -811,6 +812,9 @@ function TaskDecision(
       {crash && decision.kind === "stopped" && !cutOff ? (
         <p className="text-muted-foreground">What went wrong: {crash}</p>
       ) : null}
+      {decision.kind === "stopped" || decision.kind === "stuck" ? (
+        <StoryView environmentId={environmentId} taskId={task.id} />
+      ) : null}
       {checking ? (
         <>
           {copy?.type === "ready" && copy.page && pageThread ? (
@@ -824,6 +828,7 @@ function TaskDecision(
           {note}
           {receipt ? <ReceiptList parts={receipt.parts} /> : null}
           {looked ? <p className="text-muted-foreground">{looked}</p> : null}
+          <StoryView environmentId={environmentId} taskId={task.id} />
           {copy?.type === "ready" ? <ChangedFiles files={copy.files} /> : null}
           {copy?.type === "clash" ? (
             <>

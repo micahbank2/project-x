@@ -35,17 +35,19 @@ const SLOW = 10;
 const SAME_FAULT = 3;
 const SHOWN_BEFORE = 5;
 
-const active = (item: Item) =>
+export const active = (item: Item) =>
   item.status === "pending" || item.status === "running" || item.status === "waiting";
-const millis = (time: Item["startedAt"]) => (time === null ? 0 : DateTime.toEpochMillis(time));
-const lastTouch = (item: Item) =>
+export const millis = (time: Item["startedAt"]) =>
+  time === null ? 0 : DateTime.toEpochMillis(time);
+export const lastTouch = (item: Item) =>
   Math.max(
     millis(item.startedAt),
     millis(item.completedAt),
     "updatedAt" in item ? millis(item.updatedAt) : 0,
   );
 
-const nameOf = (path: string) => path.split(/[\\/]/u).findLast((part) => part !== "") ?? path;
+export const nameOf = (path: string) =>
+  path.split(/[\\/]/u).findLast((part) => part !== "") ?? path;
 const quoted = (text: string) => `“${text.length > 60 ? `${text.slice(0, 59)}…` : text}”`;
 
 function field(input: unknown, ...names: ReadonlyArray<string>): string | null {
@@ -86,46 +88,57 @@ const COMMANDS: ReadonlyArray<readonly [RegExp, string, string, string]> = [
   [/\bgit (?:add|commit)\b/u, "💾", "Saving a version", "Saved a version"],
 ];
 
-type Words = readonly [emoji: string, doing: string, did: string];
+export interface Words {
+  readonly emoji: string;
+  readonly doing: string;
+  readonly did: string;
+  /** The words are this app's own, so they can stand inside a sentence. */
+  readonly ours: boolean;
+}
 
-function commandWords(command: string, description: string | undefined): Words {
+const words = (emoji: string, doing: string, did: string): Words => ({
+  emoji,
+  doing,
+  did,
+  ours: true,
+});
+
+/** Null when nothing plain can be said about the command. */
+function commandWords(command: string, description: string | undefined): Words | null {
   const known = COMMANDS.find(([pattern]) => pattern.test(command));
   const own = description?.trim().replace(/\.$/u, "");
   // The agent's own words say why, which a command never does.
-  if (own) return [known?.[1] ?? "⚙️", own, own];
-  if (known) return [known[1], known[2], known[3]];
+  if (own) return { emoji: known?.[1] ?? "⚙️", doing: own, did: own, ours: false };
+  if (known) return words(known[1], known[2], known[3]);
   const explained = explainApproval({ requestKind: "command", detail: command });
   const says = explained.understood ? explained.steps.at(-1)?.replace(/\.$/u, "") : undefined;
-  return says ? ["⚙️", says, says] : ["⚙️", "Running a command", "Ran a command"];
+  return says ? { emoji: "⚙️", doing: says, did: says, ours: false } : null;
 }
 
-function toolWords(name: string, input: unknown): Words {
+/** Null for housekeeping, such as its own list or the job board. */
+function toolWords(name: string, input: unknown): Words | null {
   const tool = name.toLowerCase().replace(/^mcp__/u, "");
   const path = field(input, "file_path", "path", "filePath", "notebook_path");
   if (/^(?:read|view|ls|list)/u.test(tool)) {
     const file = path === null ? "the project" : nameOf(path);
-    return ["📖", `Reading ${file}`, `Read ${file}`];
+    return words("📖", `Reading ${file}`, `Read ${file}`);
   }
   if (/^(?:grep|glob|search|find)/u.test(tool)) {
     const what = field(input, "pattern", "query");
     return what === null
-      ? ["🔎", "Looking through the project", "Looked through the project"]
-      : ["🔎", `Looking for ${quoted(what)}`, `Looked for ${quoted(what)}`];
+      ? words("🔎", "Looking through the project", "Looked through the project")
+      : words("🔎", `Looking for ${quoted(what)}`, `Looked for ${quoted(what)}`);
   }
-  if (tool === "toolsearch") return ["🧰", "Getting its tools ready", "Got its tools ready"];
-  if (/^todo|^task(?:create|update|list)/u.test(tool))
-    return ["🗒️", "Updating its list", "Updated its list"];
-  if (/^(?:agent|task)$/u.test(tool)) return ["🤝", "Asking a helper", "Asked a helper"];
+  if (/^(?:agent|task)$/u.test(tool)) return words("🤝", "Asking a helper", "Asked a helper");
   if (/browser|preview|screenshot|device|chrome/u.test(tool))
-    return ["🌐", "Trying it in a browser", "Tried it in a browser"];
-  if (/task|agent|bot|thread/u.test(tool))
-    return ["📋", "Updating the job board", "Updated the job board"];
+    return words("🌐", "Trying it in a browser", "Tried it in a browser");
+  if (/^toolsearch$|todo|task|agent|bot|thread|wait/u.test(tool)) return null;
   const app = /^(.+?)__/u.exec(tool)?.[1]?.replace(/[_-]+/gu, " ");
-  return app ? ["🔌", `Using ${app}`, `Used ${app}`] : ["🔧", "Using a tool", "Used a tool"];
+  return app ? words("🔌", `Using ${app}`, `Used ${app}`) : null;
 }
 
-/** Says a step in plain words, or null for things that are not work, such as a saved point. */
-function wordsFor(item: Item): Words | null {
+/** Says a step in plain words, or null when there is nothing useful to say. */
+export function wordsFor(item: Item): Words | null {
   switch (item.type) {
     case "command_execution":
       return commandWords(item.input, item.description);
@@ -133,29 +146,29 @@ function wordsFor(item: Item): Words | null {
       const file = nameOf(item.fileName);
       switch (item.operation) {
         case "create":
-          return ["📄", `Making ${file}`, `Made ${file}`];
+          return words("📄", `Making ${file}`, `Made ${file}`);
         case "delete":
-          return ["🗑️", `Deleting ${file}`, `Deleted ${file}`];
+          return words("🗑️", `Deleting ${file}`, `Deleted ${file}`);
         case "move":
-          return ["📁", `Moving ${file}`, `Moved ${file}`];
+          return words("📁", `Moving ${file}`, `Moved ${file}`);
         default:
-          return ["✏️", `Changing ${file}`, `Changed ${file}`];
+          return words("✏️", `Changing ${file}`, `Changed ${file}`);
       }
     }
     case "file_search":
       return item.pattern
-        ? ["🔎", `Looking for ${quoted(item.pattern)}`, `Looked for ${quoted(item.pattern)}`]
-        : ["🔎", "Looking through the project", "Looked through the project"];
+        ? words("🔎", `Looking for ${quoted(item.pattern)}`, `Looked for ${quoted(item.pattern)}`)
+        : words("🔎", "Looking through the project", "Looked through the project");
     case "web_search": {
       const what = item.patterns?.[0];
       return what
-        ? ["🌍", `Looking up ${quoted(what)}`, `Looked up ${quoted(what)}`]
-        : ["🌍", "Looking something up online", "Looked something up online"];
+        ? words("🌍", `Looking up ${quoted(what)}`, `Looked up ${quoted(what)}`)
+        : words("🌍", "Looking something up online", "Looked something up online");
     }
     case "subagent":
-      return ["🤝", "Waiting for a helper", "Got an answer from a helper"];
+      return words("🤝", "Waiting for a helper", "Got an answer from a helper");
     case "compaction":
-      return ["🧹", "Tidying its memory", "Tidied its memory"];
+      return words("🧹", "Tidying its memory", "Tidied its memory");
     case "dynamic_tool":
       return toolWords(item.toolName ?? "", item.input);
     default:
@@ -163,7 +176,7 @@ function wordsFor(item: Item): Words | null {
   }
 }
 
-const WORK: ReadonlySet<Item["type"]> = new Set([
+export const WORK: ReadonlySet<Item["type"]> = new Set([
   "command_execution",
   "file_change",
   "file_search",
@@ -182,7 +195,7 @@ const WAITS: ReadonlySet<Item["type"]> = new Set([
 ]);
 
 /** What makes two steps the same try. */
-const sameTry = (item: Item): string | null =>
+export const sameTry = (item: Item): string | null =>
   item.type === "command_execution"
     ? item.input
     : item.type === "file_change"
@@ -246,25 +259,27 @@ export function liveWork(all: ReadonlyArray<Item>, now: number): LiveWork | null
   const waits = items.findLast((item) => WAITS.has(item.type) && item.status === "waiting");
   const current = work.findLast(active);
   const writing = items.findLast((item) => item.type === "assistant_message");
-  const step = (item: Item, doing: boolean): LiveStep => {
-    const [emoji, does, did] = wordsFor(item)!;
-    const failed = item.status === "failed";
-    return {
-      emoji,
-      says: doing ? does : did,
-      at: doing ? millis(item.startedAt) : lastTouch(item),
-      failed,
-    };
-  };
 
   const before: Array<LiveStep> = [];
+  let after: Words | null = null;
   for (const item of work.toReversed()) {
     if (active(item)) continue;
-    const next = step(item, false);
-    if (before.at(-1)?.says === next.says) continue;
-    before.push(next);
+    const said = wordsFor(item);
+    if (said === null) continue;
+    after ??= said;
+    if (before.at(-1)?.says === said.did) continue;
+    before.push({
+      emoji: said.emoji,
+      says: said.did,
+      at: lastTouch(item),
+      failed: item.status === "failed",
+    });
     if (before.length === SHOWN_BEFORE) break;
   }
+  const doing = current && wordsFor(current);
+  const thinking = after?.ours
+    ? `Thinking, after ${after.doing.charAt(0).toLowerCase()}${after.doing.slice(1)}`
+    : "Thinking";
 
   const steps = items.findLast((item) => item.type === "todo_list")?.steps ?? [];
   const at = steps.findIndex((entry) => entry.status !== "completed");
@@ -272,14 +287,19 @@ export function liveWork(all: ReadonlyArray<Item>, now: number): LiveWork | null
   return {
     now: waits
       ? { emoji: "✋", says: "Waiting for your answer", at: millis(waits.startedAt), failed: false }
-      : current
-        ? step(current, true)
+      : current && (doing || current.type === "command_execution")
+        ? {
+            emoji: doing?.emoji ?? "⚙️",
+            says: doing?.doing ?? "Running a command",
+            at: millis(current.startedAt),
+            failed: false,
+          }
         : writing?.streaming
           ? { emoji: "✍️", says: "Writing", at: millis(writing.startedAt), failed: false }
           : // A saved point after the last step means that its turn is over.
             items.at(-1)?.type === "checkpoint"
             ? { emoji: "🏁", says: "Finishing up", at: quietSince, failed: false }
-            : { emoji: "💭", says: "Thinking", at: quietSince, failed: false },
+            : { emoji: "💭", says: thinking, at: quietSince, failed: false },
     list:
       steps.length > 1 && at !== -1
         ? { step: at + 1, of: steps.length, text: steps[at]!.text }

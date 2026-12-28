@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { ThreadId } from "@t3tools/contracts";
 import { TaskTabPanel } from "@t3tools/tasks-web/taskTab";
+import type { TaskId } from "@t3tools/tasks-contracts/v1";
 import { useNavigate } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
@@ -16,6 +17,7 @@ import { type Notice, NoticeBar } from "./NoticeBar";
 import { projectKey } from "./ProjectPicker";
 import { bringBack, putAside, tomorrowMorning } from "./putAside";
 import { PutOnline } from "./PutOnline";
+import { StoryView } from "./StoryView";
 
 /** The job a card stands for, beside the board: what it needs from the person, or its details. */
 export function OpenJob(props: {
@@ -28,6 +30,8 @@ export function OpenJob(props: {
   readonly decision: Decision | null;
   /** The job while a worker is on it. */
   readonly working: JobCard | null;
+  /** The job after its work went in. */
+  readonly finished: TaskId | null;
   readonly onClose: () => void;
   readonly style: CSSProperties | undefined;
 }) {
@@ -40,9 +44,9 @@ export function OpenJob(props: {
   const [settled, setSettled] = useState<string | null>(null);
   const [online, setOnline] = useState(false);
   const asking = decision !== null && decision.marker !== settled ? decision : null;
-  const showsDetails = taskId !== null && (details || asking === null);
-
   const workerChat = asking === null ? (props.working?.threadId ?? null) : null;
+  // While somebody works, what the worker was told stays folded under the live card.
+  const showsDetails = taskId !== null && (details || (asking === null && workerChat === null));
   const openChat = (threadId: ThreadId) =>
     void navigate({
       to: "/$environmentId/$threadId",
@@ -63,7 +67,7 @@ export function OpenJob(props: {
     >
       <div className="flex h-12 shrink-0 items-center gap-1 ps-4 pe-2 text-sm">
         <p className="min-w-0 flex-1 truncate font-medium">
-          {showsDetails ? "Job details" : asking ? "Needs you" : props.title}
+          {showsDetails && workerChat === null ? "Job details" : asking ? "Needs you" : props.title}
         </p>
         {asking !== null && taskId !== null ? (
           <Button size="sm" variant="ghost-muted" onClick={() => setDetails(!details)}>
@@ -109,6 +113,22 @@ export function OpenJob(props: {
           onOpenChat={() => openChat(workerChat)}
         />
       )}
+      {workerChat !== null && taskId !== null ? (
+        <Button
+          size="sm"
+          variant="ghost-muted"
+          className="mx-1.5 mb-2 shrink-0 self-start"
+          aria-expanded={showsDetails}
+          onClick={() => setDetails(!details)}
+        >
+          {details ? "Hide what the worker was told" : "Show what the worker was told"}
+        </Button>
+      ) : null}
+      {props.finished !== null && workerChat === null && asking === null ? (
+        <div className="scrollbar-gutter-both max-h-3/5 shrink-0 overflow-y-auto px-4 pb-3 text-sm">
+          <StoryView environmentId={environmentId} taskId={props.finished} />
+        </div>
+      ) : null}
       {showsDetails ? (
         <TaskTabPanel
           environmentId={environmentId}
@@ -144,7 +164,7 @@ export function OpenJob(props: {
             openChat={openChat}
           />
         </div>
-      ) : notice === null ? (
+      ) : notice === null && workerChat === null ? (
         <p className="px-4 text-sm text-muted-foreground">Nothing is waiting here any more.</p>
       ) : null}
     </aside>

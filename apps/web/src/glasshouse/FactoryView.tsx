@@ -368,6 +368,7 @@ function ProjectFactory(props: {
           title={decision?.title ?? task?.title ?? "Job"}
           decision={decision}
           working={openedCard}
+          finished={facts.done.find(({ id }) => id === opened)?.id ?? null}
           onClose={() => openJob(null)}
         />
       )}
