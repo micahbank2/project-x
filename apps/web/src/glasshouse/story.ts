@@ -15,6 +15,13 @@ import {
 
 export type StoryItem = LiveItem & { readonly text?: string };
 
+/** A status that a worker's run gave the job, as the server recorded it. */
+export interface StoryMove {
+  readonly agentRunId: string;
+  readonly to: string;
+  readonly at: string;
+}
+
 export interface StoryDeed {
   readonly emoji: string;
   readonly says: string;
@@ -166,17 +173,6 @@ const VERDICTS: Readonly<Record<string, string>> = {
   blocked: "Couldn't look at it.",
 };
 
-/** The status that a worker gave the job last. */
-function verdictIn(items: ReadonlyArray<LiveItem>): string | null {
-  for (const item of items.toReversed()) {
-    if (item.type !== "dynamic_tool" || !/task_update$/u.test(item.toolName ?? "")) continue;
-    const status = (item.input as { readonly status?: unknown } | null)?.status;
-    if (item.status === "completed" && typeof status === "string")
-      return VERDICTS[status.trim().toLowerCase()] ?? null;
-  }
-  return null;
-}
-
 const minutesOf = (from: number, to: number) => Math.max(1, Math.round((to - from) / 60_000));
 
 /**
@@ -184,11 +180,13 @@ const minutesOf = (from: number, to: number) => Math.max(1, Math.round((to - fro
  * words in quotes are the worker's own.
  */
 export function tellStory(
-  runs: ReadonlyArray<Pick<TaskAgentRun, "threadId" | "agentId">>,
+  runs: ReadonlyArray<Pick<TaskAgentRun, "id" | "threadId" | "agentId">>,
   chats: ReadonlyMap<string, ReadonlyArray<StoryItem>>,
   names: ReadonlyMap<string, string>,
+  moves: ReadonlyArray<StoryMove>,
 ): Story {
   const goes: Array<{
+    readonly threadId: string;
     readonly start: number;
     readonly end: number;
     readonly chapter: StoryChapter;
@@ -225,6 +223,7 @@ export function tellStory(
       );
       const end = Math.max(...mine.map(lastTouch));
       goes.push({
+        threadId,
         start,
         end,
         chapter: {
@@ -237,15 +236,25 @@ export function tellStory(
           parts: told,
           ended: role === "builder" ? null : ended,
           changed: changedIn(mine),
-          verdict: role === "builder" ? null : verdictIn(mine),
+          verdict: null,
         },
       });
     }
   }
   goes.sort((a, b) => a.start - b.start);
+  const chatOf = new Map(runs.map((run) => [String(run.id), String(run.threadId)]));
+  const verdicts = new Map<string, string>();
+  // Oldest first, so the last word of a turn stays.
+  for (const move of moves.toSorted((a, b) => a.at.localeCompare(b.at))) {
+    const threadId = chatOf.get(move.agentRunId);
+    const turn = goes.findLast((go) => go.threadId === threadId && go.start <= Date.parse(move.at));
+    const verdict = VERDICTS[move.to.trim().toLowerCase()];
+    if (turn && verdict && turn.chapter.role !== "builder") verdicts.set(turn.chapter.key, verdict);
+  }
   return {
     chapters: goes.map(({ chapter }, index) => ({
       ...chapter,
+      verdict: verdicts.get(chapter.key) ?? null,
       again: goes.slice(0, index).some((go) => go.chapter.role === chapter.role),
     })),
     workers: new Set(goes.map((go) => go.chapter.who)).size,

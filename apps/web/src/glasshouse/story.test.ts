@@ -31,7 +31,10 @@ const test = (runId: string, minute: number, status = "completed") =>
   item(runId, minute, { type: "command_execution", input: "npm test", status });
 
 const run = (threadId: string, agentId: string) =>
-  ({ threadId, agentId }) as unknown as Pick<TaskAgentRun, "threadId" | "agentId">;
+  ({ id: `run-${threadId}`, threadId, agentId }) as unknown as Pick<
+    TaskAgentRun,
+    "id" | "threadId" | "agentId"
+  >;
 const names = new Map([
   ["builder-1", "Page builder"],
   ["factory-checker:p", "Checker"],
@@ -71,6 +74,7 @@ describe("the story of a job", () => {
       ],
     ]),
     names,
+    [],
   );
 
   it("puts the workers' turns in order", () => {
@@ -124,16 +128,15 @@ describe("the story of a job", () => {
           [
             read("c1", 2, "/a/calc.js"),
             says("c1", 3, "It adds up."),
-            item("c1", 3, {
-              type: "dynamic_tool",
-              toolName: "mcp__t3-code__task_update",
-              input: { status: "To Do" },
-            }),
             item("c1", 3, { type: "checkpoint", files: [] }),
           ],
         ],
       ]),
       names,
+      [
+        { agentRunId: "run-build", to: "To Verify", at: "2026-01-05T10:01:00Z" },
+        { agentRunId: "run-check", to: "To Do", at: "2026-01-05T10:03:30Z" },
+      ],
     );
     expect(told.chapters.map(({ changed, verdict, ended }) => [changed, verdict, ended])).toEqual([
       ["calc.js and b.css", null, null],
@@ -146,12 +149,13 @@ describe("the story of a job", () => {
       [run("build", "builder-1")],
       new Map([["build", [test("r1", 0), test("r1", 1, "failed")]]]),
       names,
+      [],
     );
     expect(sad.chapters[0]!.parts[0]!.did[0]!.failed).toBe(true);
     expect(sad.fixed).toBe(0);
   });
 
   it("has no chapters when the chats are gone", () => {
-    expect(tellStory([run("build", "builder-1")], new Map(), names).chapters).toEqual([]);
+    expect(tellStory([run("build", "builder-1")], new Map(), names, []).chapters).toEqual([]);
   });
 });

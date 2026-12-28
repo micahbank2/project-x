@@ -1,7 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import type { TaskAgentRun, TaskId } from "@t3tools/tasks-contracts/v1";
+import { taskHistoryRecords } from "@t3tools/tasks-client/taskHistory";
+import {
+  TASK_STATUS_CHANGED_EVENT,
+  type TaskAgentRun,
+  type TaskId,
+} from "@t3tools/tasks-contracts/v1";
 import { readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { Atom } from "effect/reactivity";
 import { BookOpenIcon } from "lucide-react";
@@ -11,7 +16,7 @@ import { Button } from "../components/ui/button";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { Busy } from "./Busy";
-import { type StoryChapter, tellStory } from "./story";
+import { type StoryChapter, type StoryMove, tellStory } from "./story";
 
 const PARTS_SHOWN = 5;
 const TURNS_SHOWN = 4;
@@ -35,6 +40,7 @@ const chatsAtom = Atom.family((key: string) => {
 interface Facts {
   readonly runs: ReadonlyArray<TaskAgentRun>;
   readonly names: ReadonlyMap<string, string>;
+  readonly moves: ReadonlyArray<StoryMove>;
 }
 
 /** A closed button on a job. It reads nothing until it is opened. */
@@ -66,14 +72,25 @@ function Story(props: { readonly environmentId: EnvironmentId; readonly taskId: 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the computer who worked on the job
   useEffect(() => {
     let current = true;
-    const { agents } = readTasksWebClient(environmentId);
+    const { agents, tasks } = readTasksWebClient(environmentId);
     Promise.all([
       agents.searchRuns({ taskId, limit: 50 }),
       agents.search({ limit: 200 }).catch(() => ({ agents: [] })),
+      tasks
+        .events({ taskId, kinds: [TASK_STATUS_CHANGED_EVENT], limit: 50 })
+        .catch(() => ({ events: [] })),
     ]).then(
-      ([{ runs }, found]) =>
+      ([{ runs }, found, { events }]) =>
         current &&
-        setFacts({ runs, names: new Map(found.agents.map(({ id, name }) => [id, name])) }),
+        setFacts({
+          runs,
+          names: new Map(found.agents.map(({ id, name }) => [id, name])),
+          moves: taskHistoryRecords(events).flatMap((record) =>
+            record.kind === "status" && record.actor.type === "agent-run"
+              ? [{ agentRunId: record.actor.agentRunId, to: record.to, at: record.at }]
+              : [],
+          ),
+        }),
       () => current && setFacts("failed"),
     );
     return () => {
@@ -135,6 +152,7 @@ function Told(props: { readonly environmentId: EnvironmentId; readonly facts: Fa
     facts.runs,
     new Map(chats.map(({ threadId, rows }) => [threadId, rows.map(({ item }) => item)])),
     facts.names,
+    facts.moves,
   );
   if (story.chapters.length === 0)
     return <Says>The workers' chats are gone, so there is no story to tell.</Says>;
