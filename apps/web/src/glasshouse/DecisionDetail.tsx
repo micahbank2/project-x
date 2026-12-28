@@ -28,7 +28,7 @@ import { ApprovalText } from "../components/chat/ApprovalText";
 import { AssistantMessageMarkdown } from "../components/chat/AssistantMessageMarkdown";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { newMessageId } from "../lib/utils";
+import { cn, newMessageId } from "../lib/utils";
 import { useEnvironmentScope } from "../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -352,7 +352,13 @@ function PlanDecision(
       ) : (
         <div className="flex flex-col gap-1.5">
           {read.plain && !all ? <h3 className="text-muted-foreground">In plain words</h3> : null}
-          <div className="max-h-[32rem] overflow-auto rounded-xl border border-border bg-card p-3">
+          <div
+            className={cn(
+              "rounded-xl border border-border bg-card p-3",
+              // What the person has to decide often comes last, so that part never hides in a scroll.
+              (all || read.plain === null) && "max-h-[32rem] overflow-auto",
+            )}
+          >
             <AssistantMessageMarkdown
               text={all ? markdown : read.start}
               cwd={undefined}
