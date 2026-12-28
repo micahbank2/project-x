@@ -1,5 +1,10 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { factoryRoleOf, type TaskAgent, type TaskAgentRun } from "@t3tools/tasks-contracts/v1";
+import type { EnvironmentId, ModelSelection, ProjectId } from "@t3tools/contracts";
+import {
+  factoryRoleOf,
+  type FactorySetup,
+  type TaskAgent,
+  type TaskAgentRun,
+} from "@t3tools/tasks-contracts/v1";
 
 import { type Decision, type EnvironmentTasks, isChecking } from "./inbox";
 
@@ -127,3 +132,11 @@ export function doneToday(
     .filter((task) => !unadded.has(task.id) && Date.parse(task.triggerChangedAt) >= midnight)
     .toSorted((a, b) => b.triggerChangedAt.localeCompare(a.triggerChangedAt));
 }
+
+/** A checker on every job, and a tester on all but the small ones. New ideas start with it, and any
+ * other project is offered it. */
+export const suggestedSetup = (model: ModelSelection): FactorySetup => ({
+  check: ["small", "everyday", "careful"],
+  test: ["everyday", "careful"],
+  models: { builder: null, checker: model, tester: model },
+});

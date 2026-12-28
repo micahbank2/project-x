@@ -6,6 +6,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import { DEFAULT_RUNTIME_MODE, type EnvironmentId, type ScopedThreadRef } from "@t3tools/contracts";
 import { useBotSectionLists } from "@t3tools/tasks-web/botData";
+import { readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { CheckIcon, ClockIcon, type LucideIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -32,6 +33,7 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { Busy } from "./Busy";
 import { failureMessage, OwnAnswer, QuestionAnswers } from "./DecisionDetail";
+import { suggestedSetup } from "./factory";
 import { FactoryFrame } from "./FactoryFrame";
 import {
   type IdeaCheck,
@@ -194,6 +196,10 @@ function NewIdea() {
         throw new Error(
           `Your project is there, but its first version didn't save: ${made.value.commitError}`,
         );
+      await readTasksWebClient(environmentId).agents.factorySave({
+        projectId: project.id,
+        setup: suggestedSetup(model),
+      });
       const chat = await createLead(project, model);
       setIdeas((saved) => ({ ...saved, [projectKey(project)]: { plan: null, started: 0 } }));
       const problem = await tell(chat, ideaMessage(name.trim(), idea.trim(), holdMyHand));
@@ -255,6 +261,10 @@ function NewIdea() {
             />
           </div>
         </fieldset>
+        <p className="text-muted-foreground">
+          A second worker checks each job before you see it, and a third one tries out all but the
+          small ones. You can change that under Set up in the Factory.
+        </p>
         <Problem text={error} />
         {environmentId === undefined || model === null ? (
           <p role="status" className="text-muted-foreground">

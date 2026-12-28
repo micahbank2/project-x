@@ -18,6 +18,7 @@ import {
   resolveDefaultProviderModelSelection,
 } from "../providerInstances";
 import { useEnvironmentProviders } from "../state/environments";
+import { suggestedSetup } from "./factory";
 import { FactoryFrame } from "./FactoryFrame";
 import { PanelEdge, usePanelWidth } from "./PanelEdge";
 
@@ -60,13 +61,6 @@ const PATHS: ReadonlyArray<{ path: FactoryPath; title: string; examples: string 
   },
 ];
 
-/** What a project without a setup is offered. Nothing of it runs before the person saves. */
-const suggested = (model: ModelSelection): FactorySetup => ({
-  check: ["small", "everyday", "careful"],
-  test: ["everyday", "careful"],
-  models: { builder: null, checker: model, tester: model },
-});
-
 /** Who works on each kind of job, in which order, and which AI each one uses. */
 export function FactorySetUp(props: {
   readonly project: EnvironmentProject;
@@ -103,7 +97,7 @@ export function FactorySetUp(props: {
     };
   }, [environmentId, projectId]);
 
-  const setup = changed ?? saved ?? (fallback ? suggested(fallback) : null);
+  const setup = changed ?? saved ?? (fallback ? suggestedSetup(fallback) : null);
   const modelName = (selection: ModelSelection) => {
     const entry = entries.find(({ instanceId }) => instanceId === selection.instanceId);
     const model = entry?.models.find(({ slug }) => slug === selection.model);
