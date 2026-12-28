@@ -8,5 +8,6 @@ export * from "./rpc.ts";
 export * from "./schedule.ts";
 export * from "./factory.ts";
 export * from "./sites.ts";
+export * from "./appRuns.ts";
 export * from "./tasks.ts";
 export * from "./instructionUpdates.ts";

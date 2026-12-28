@@ -13,6 +13,7 @@ import { TaskAgentService, TaskAgentServiceLive } from "./agents/TaskAgentServic
 import { TaskSourceWakeLive } from "./agents/TaskSourceWake.ts";
 import { TaskAutomationServiceLive } from "./automations/TaskAutomationService.ts";
 import { TaskToolContextResolverLive } from "./context/TaskToolContextResolver.ts";
+import { AppRunsLive } from "./jobCopies/AppRuns.ts";
 import { JobCopiesLive } from "./jobCopies/JobCopies.ts";
 import { FactorySetupsLive } from "./factory/FactorySetups.ts";
 import { PausedProjectsLive } from "./factory/PausedProjects.ts";
@@ -49,7 +50,9 @@ const TASKS_FEATURE_ID = "upcomputer.tasks";
 
 const taskAgentsLive = TaskAgentServiceLive.pipe(
   Layer.provideMerge(Layer.mergeAll(PausedProjectsLive, FactorySetupsLive)),
-  Layer.provideMerge(JobCopiesLive.pipe(Layer.provide(VcsProcessLive))),
+  Layer.provideMerge(
+    AppRunsLive.pipe(Layer.provideMerge(JobCopiesLive), Layer.provide(VcsProcessLive)),
+  ),
   Layer.provideMerge(Layer.mergeAll(TaskRepositoryLive, TaskPromptSettingsStoreLive)),
   Layer.provide(AllChatsInstructionsLive),
 );

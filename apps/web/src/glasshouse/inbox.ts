@@ -5,7 +5,7 @@ import type {
 import type { EnvironmentId } from "@t3tools/contracts";
 import { JOB_TAG_PREFIX, type TaskPageResult } from "@t3tools/tasks-contracts/v1";
 
-import { displayTitle, needsYou, threadKey, timeOf, waitsWithoutCard } from "./model";
+import { displayTitle, needsYou, planWaits, threadKey, timeOf, waitsWithoutCard } from "./model";
 
 type TaskListItem = TaskPageResult["tasks"][number];
 
@@ -32,9 +32,9 @@ interface DecisionFacts {
   readonly marker: string;
 }
 
-/** `ok`: allow a step. `question`: an answer. `only-you`: a sign-in and the like. `stuck` and `stopped`: a worker
+/** `plan`: a plan that nobody builds yet. `ok`: allow a step. `question`: an answer. `only-you`: a sign-in and the like. `stuck` and `stopped`: a worker
  * that asked for help, and one whose run failed. `check`: finished work. */
-export type DecisionKind = "ok" | "question" | "only-you" | "stuck" | "stopped" | "check";
+export type DecisionKind = "plan" | "ok" | "question" | "only-you" | "stuck" | "stopped" | "check";
 
 export type DecisionGroup = "first" | "check" | "later";
 
@@ -152,7 +152,8 @@ export function decisionsOf(input: {
   );
   const chats = input.threads.flatMap((thread): ReadonlyArray<Decision> => {
     const onlyYou = thread.archivedAt === null && waitsWithoutCard(thread);
-    if (!needsYou(thread) && !onlyYou) return [];
+    const asks = needsYou(thread) || onlyYou;
+    if (!asks && !planWaits(thread)) return [];
     const since = thread.pendingUserInputAt ?? thread.updatedAt;
     return [
       {
@@ -161,10 +162,17 @@ export function decisionsOf(input: {
         key: `chat:${threadKey(thread)}`,
         title: displayTitle(thread.title),
         projectTitle: projectTitles.get(`${thread.environmentId}:${thread.projectId}`) ?? null,
-        kind: onlyYou ? "only-you" : thread.hasPendingApprovals ? "ok" : "question",
+        kind: !asks
+          ? "plan"
+          : onlyYou
+            ? "only-you"
+            : thread.hasPendingApprovals
+              ? "ok"
+              : "question",
         since: timeOf(since),
         jobsWaiting: 0,
-        marker: since,
+        // The same plan stays removed. The next turn brings a new one.
+        marker: asks ? since : `plan:${thread.latestRun?.runId ?? since}`,
       },
     ];
   });
@@ -218,6 +226,8 @@ export function whyHere(decision: Decision): { readonly short: string; readonly 
         short: "Only you can do this",
         long: "It needs something like a sign-in or a password.",
       };
+    case "plan":
+      return { short: "Plan to read", long: "The agent builds nothing until you say so." };
     case "ok":
       return { short: "Needs your OK", long: "The agent stopped to ask before it does this." };
     case "question":

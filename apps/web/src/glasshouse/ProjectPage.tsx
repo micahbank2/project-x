@@ -50,7 +50,9 @@ import {
   weekOf,
 } from "./projectSchedule";
 import { bringBack, isPutAside, putAside, tomorrowMorning, usePutAside } from "./putAside";
+import { PlanFirst } from "./PlanFirst";
 import { PutOnline } from "./PutOnline";
+import { RunIt } from "./RunIt";
 import { SeeIt } from "./SeeIt";
 import { isLead } from "./SetUpLead";
 import { TitleEmoji } from "./TitleEmoji";
@@ -94,6 +96,7 @@ export function ProjectPage() {
 function OneProject({ project, tab }: { readonly project: EnvironmentProject; readonly tab: Tab }) {
   const router = useRouter();
   const startChat = useNewThreadHandler();
+  const openChat = useOpenChat();
   const [ideas] = useLocalStorage(IDEAS_KEY, NO_IDEAS, SavedIdeas);
   const idea = ideas[projectKey(project)];
   const now = useNow();
@@ -137,6 +140,10 @@ function OneProject({ project, tab }: { readonly project: EnvironmentProject; re
             <FactoryIcon />
             Factory
           </Button>
+          <PlanFirst
+            project={project}
+            openChat={(threadId) => openChat(project.environmentId, threadId)}
+          />
           <Button
             size="sm"
             className="shrink-0"
@@ -478,9 +485,18 @@ function NeedsYou(props: {
           )}
         </SeeIt>
       ) : made === null ? null : (
-        <p className="rounded-xl border border-dashed border-border p-4 text-muted-foreground">
-          Questions and finished work from this project show up here.
-        </p>
+        <RunIt
+          environmentId={project.environmentId}
+          projectId={project.id}
+          taskId={null}
+          title={project.title}
+          canStart={readTasksWebAccess(project.environmentId).canMutateAgents}
+          otherwise={
+            <p className="rounded-xl border border-dashed border-border p-4 text-muted-foreground">
+              Questions and finished work from this project show up here.
+            </p>
+          }
+        />
       )}
     </section>
   );

@@ -1,4 +1,5 @@
 import {
+  type AppRunTarget,
   type JobCopyAddResult,
   type JobCopyFile,
   type JobCopyState,
@@ -30,6 +31,12 @@ export interface JobCopy {
   readonly projectRoot: string;
 }
 
+export interface AppAt {
+  readonly folder: string;
+  /** Changes when the job's work does. Null for the project itself. */
+  readonly work: string | null;
+}
+
 type JobTask = Pick<Task, "id" | "projectId" | "title">;
 
 export interface JobCopiesShape {
@@ -41,6 +48,10 @@ export interface JobCopiesShape {
   readonly look: (task: JobTask, idle: boolean) => Effect.Effect<JobCopyState, TaskError>;
   readonly add: (task: JobTask) => Effect.Effect<JobCopyAddResult, TaskError>;
   readonly waiting: Effect.Effect<ReadonlyArray<TaskId>>;
+  /** Where the app's files are now. Null when the project keeps no saved versions. */
+  readonly appAt: (target: AppRunTarget) => Effect.Effect<AppAt | null, TaskError>;
+  /** Puts the app in a folder of its own, to start it there. */
+  readonly stage: (target: AppRunTarget, folder: string) => Effect.Effect<void, TaskError>;
   /** What went into a project, newest first. Null when it keeps no saved versions. */
   readonly changes: (
     id: ProjectId,
@@ -68,6 +79,8 @@ export class JobCopies extends Context.Reference<JobCopiesShape>("project-x/JobC
     look: () => Effect.succeed(NONE),
     add: () => Effect.succeed({ ...NONE, added: false, committed: false, change: null }),
     waiting: Effect.succeed([]),
+    appAt: () => Effect.succeed(null),
+    stage: () => Effect.void,
     changes: () => Effect.succeed(null),
     changeFiles: () => Effect.succeed([]),
     undoChange: () => Effect.fail(new TaskError({ message: GONE })),
@@ -196,6 +209,22 @@ const make = Effect.gen(function* () {
           (result) => result !== null,
           () => new TaskError({ message: GONE }),
         ),
+      ),
+    appAt: ({ projectId, taskId }) =>
+      inProject({ projectId }, null, "Couldn't look at this app. Try again.", (root) =>
+        taskId === null
+          ? Effect.succeed({ folder: root, work: null })
+          : Effect.all({
+              folder: Effect.map(git.copyPath(root, taskId), (copy) => copy ?? root),
+              work: git.workOf(root, taskId),
+            }),
+      ),
+    stage: ({ projectId, taskId }, folder) =>
+      inProject(
+        { projectId },
+        undefined,
+        "Couldn't put this app in a folder of its own. Try again.",
+        (root) => git.stage(root, taskId, folder),
       ),
     waiting: Effect.gen(function* () {
       const shells = yield* projects.listShells();

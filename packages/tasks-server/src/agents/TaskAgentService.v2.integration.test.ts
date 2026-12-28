@@ -108,6 +108,8 @@ import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts"
 import { TASK_TOOL_SPECS } from "../tools/TaskToolDefinitions.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 import { ArtifactToolkit } from "../artifacts/ArtifactToolDefinitions.ts";
+import { PortDiscovery } from "../../../../apps/server/src/preview/PortScanner.ts";
+import { TerminalManager } from "../../../../apps/server/src/terminal/Manager.ts";
 import { TASKS_SERVER_FEATURE } from "../serverFeature.ts";
 import { TaskAgentService } from "./TaskAgentService.ts";
 import { BotService } from "../bots/BotService.ts";
@@ -558,6 +560,12 @@ function makeLayer(
     ),
     // No test here reads tickets, so a call would fail its test.
     Layer.provideMerge(Layer.succeed(IssueService, {} as never)),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.mock(TerminalManager)({}),
+        Layer.mock(PortDiscovery)({ retain: Effect.void }),
+      ),
+    ),
     Layer.provideMerge(Layer.succeed(ServerConfig, { baseDir: cwd, stateDir: cwd } as never)),
     // A custom instance id runs only when it is configured.
     Layer.provideMerge(

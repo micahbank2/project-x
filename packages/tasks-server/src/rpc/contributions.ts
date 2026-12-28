@@ -47,6 +47,7 @@ import { factoryAgents, FactorySetups } from "../factory/FactorySetups.ts";
 import { Tickets } from "../factory/Tickets.ts";
 import { PausedProjects } from "../factory/PausedProjects.ts";
 import { JobCopies } from "../jobCopies/JobCopies.ts";
+import { AppRuns } from "../jobCopies/AppRuns.ts";
 import { Sites } from "../sites/Sites.ts";
 import { InboxProject } from "../inbox/InboxProject.ts";
 import { InstructionUpdatesService } from "../instructionUpdates/InstructionUpdatesService.ts";
@@ -467,6 +468,9 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     [TASK_AGENTS_RPC_METHODS.sitePut]: operate,
     [TASK_AGENTS_RPC_METHODS.siteRemove]: operate,
     [TASK_AGENTS_RPC_METHODS.siteKeep]: operate,
+    [TASK_AGENTS_RPC_METHODS.appLook]: read,
+    [TASK_AGENTS_RPC_METHODS.appStart]: operate,
+    [TASK_AGENTS_RPC_METHODS.appStop]: operate,
     [TASK_AGENTS_RPC_METHODS.pausedProjects]: read,
     [TASK_AGENTS_RPC_METHODS.pauseProject]: operate,
     [TASK_AGENTS_RPC_METHODS.factoryLook]: read,
@@ -605,6 +609,12 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
           Effect.flatMap(Sites, (sites) => sites.remove(projectId)),
         [TASK_AGENTS_RPC_METHODS.siteKeep]: (input) =>
           Effect.flatMap(Sites, (sites) => sites.keep(input)),
+        [TASK_AGENTS_RPC_METHODS.appLook]: (input) =>
+          Effect.flatMap(AppRuns, (apps) => apps.look(input)),
+        [TASK_AGENTS_RPC_METHODS.appStart]: (input) =>
+          Effect.flatMap(AppRuns, (apps) => apps.start(input)),
+        [TASK_AGENTS_RPC_METHODS.appStop]: (input) =>
+          Effect.flatMap(AppRuns, (apps) => apps.stop(input)),
         [TASK_AGENTS_RPC_METHODS.pausedProjects]: () =>
           PausedProjects.pipe(
             Effect.flatMap((paused) => paused.list),

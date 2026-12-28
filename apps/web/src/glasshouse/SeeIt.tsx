@@ -47,7 +47,11 @@ export function SeeIt(props: SeeItProps) {
         </Button>
         {props.children}
       </div>
-      {open ? <BigView {...props} onClose={() => setOpen(false)} /> : null}
+      {open ? (
+        <BigView title={props.title} onClose={() => setOpen(false)}>
+          <Page {...props} />
+        </BigView>
+      ) : null}
     </div>
   );
 }
@@ -80,7 +84,12 @@ function Page(props: SeeItProps) {
   );
 }
 
-function BigView(props: SeeItProps & { readonly onClose: () => void }) {
+/** Something to look at in the size of a computer or a phone. */
+export function BigView(props: {
+  readonly title: string;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+}) {
   const [phone, setPhone] = useState(false);
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
@@ -114,7 +123,7 @@ function BigView(props: SeeItProps & { readonly onClose: () => void }) {
               phone ? "w-96" : "w-7xl",
             )}
           >
-            <Page {...props} />
+            {props.children}
           </div>
         </div>
       </DialogPopup>

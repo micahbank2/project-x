@@ -56,4 +56,6 @@ export { BackgroundNotices } from "./background/BackgroundNotices.ts";
 export { ServerConfig } from "./config.ts";
 export { makeIsServerInternalPath } from "./auth/serverInternalPaths.ts";
 export * as HtmlRender from "./htmlRender/HtmlRender.ts";
+export { PortDiscovery } from "./preview/PortScanner.ts";
+export { TerminalManager } from "./terminal/Manager.ts";
 export * as PreviewBrowser from "./preview/PreviewBrowser.ts";

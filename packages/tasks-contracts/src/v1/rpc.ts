@@ -65,6 +65,7 @@ import {
   PausedProjectsResult,
   PauseProjectInput,
 } from "./factory.ts";
+import { AppRunState, AppRunTarget } from "./appRuns.ts";
 import { SiteInput, SiteKeepInput, SitePutInput, SiteState } from "./sites.ts";
 import {
   JobCopyAddResult,
@@ -209,6 +210,9 @@ export const TASK_AGENTS_RPC_METHODS = {
   sitePut: `${TASK_AGENTS_RPC_NAMESPACE}.sitePut`,
   siteRemove: `${TASK_AGENTS_RPC_NAMESPACE}.siteRemove`,
   siteKeep: `${TASK_AGENTS_RPC_NAMESPACE}.siteKeep`,
+  appLook: `${TASK_AGENTS_RPC_NAMESPACE}.appLook`,
+  appStart: `${TASK_AGENTS_RPC_NAMESPACE}.appStart`,
+  appStop: `${TASK_AGENTS_RPC_NAMESPACE}.appStop`,
   /** Projects where no job starts for now. */
   pausedProjects: `${TASK_AGENTS_RPC_NAMESPACE}.pausedProjects`,
   pauseProject: `${TASK_AGENTS_RPC_NAMESPACE}.pauseProject`,
@@ -556,6 +560,22 @@ export const TaskAgentsSiteKeepRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.siteKeep, 
   error: TaskError,
 });
 
+export const TaskAgentsAppLookRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.appLook, {
+  payload: AppRunTarget,
+  success: AppRunState,
+  error: TaskError,
+});
+export const TaskAgentsAppStartRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.appStart, {
+  payload: AppRunTarget,
+  success: AppRunState,
+  error: TaskError,
+});
+export const TaskAgentsAppStopRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.appStop, {
+  payload: AppRunTarget,
+  success: AppRunState,
+  error: TaskError,
+});
+
 export const TaskAgentsPausedProjectsRpc = Rpc.make(TASK_AGENTS_RPC_METHODS.pausedProjects, {
   payload: {},
   success: PausedProjectsResult,
@@ -610,6 +630,9 @@ export const TaskAgentsRpcGroup = RpcGroup.make(
   TaskAgentsSitePutRpc,
   TaskAgentsSiteRemoveRpc,
   TaskAgentsSiteKeepRpc,
+  TaskAgentsAppLookRpc,
+  TaskAgentsAppStartRpc,
+  TaskAgentsAppStopRpc,
   TaskAgentsPausedProjectsRpc,
   TaskAgentsPauseProjectRpc,
   TaskAgentsFactoryLookRpc,

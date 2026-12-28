@@ -27,6 +27,16 @@ export function waitsWithoutCard(thread: EnvironmentThreadShell): boolean {
   return thread.source.pendingRuntimeRequest?.userOnly === true || waitsOnlyOnUserAction(thread);
 }
 
+/** An agent that may only plan ended its turn. It builds nothing until the person answers. */
+export function planWaits(thread: EnvironmentThreadShell): boolean {
+  return (
+    thread.archivedAt === null &&
+    thread.settledAt === null &&
+    thread.interactionMode === "plan" &&
+    thread.latestRun?.status === "completed"
+  );
+}
+
 /** Hides tag markup in titles that start with "<", such as "<command-name>/compact</command-name>".
  *  Display only: the stored title is unchanged. */
 export function displayTitle(title: string): string {

@@ -18,6 +18,7 @@ import {
   type ProviderApprovalDecision,
   type ThreadId,
 } from "@t3tools/contracts";
+import { proposedPlanTitle } from "@t3tools/shared/proposedPlanText";
 import { readTasksWebAccess, readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { TriangleAlertIcon } from "lucide-react";
 import { factoryRoleOf, type JobCopyState } from "@t3tools/tasks-contracts/v1";
@@ -27,6 +28,7 @@ import { ApprovalText } from "../components/chat/ApprovalText";
 import { AssistantMessageMarkdown } from "../components/chat/AssistantMessageMarkdown";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { newMessageId } from "../lib/utils";
 import { useEnvironmentScope } from "../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -37,8 +39,10 @@ import { HardToUndoAnswers, HardToUndoWarning } from "./HardToUndo";
 import { splitWhy } from "./idea";
 import { isChecking, readOption, readOutput, whyHere, type Decision } from "./inbox";
 import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
+import { BUILD_IT, changePlan, readPlan, SAY_IT_PLAIN } from "./plan";
 import { readReceipt } from "./receipt";
 import { ReceiptList } from "./ReceiptList";
+import { RunIt } from "./RunIt";
 import { SeeIt } from "./SeeIt";
 import { StoryView } from "./StoryView";
 import { TitleEmoji } from "./TitleEmoji";
@@ -238,6 +242,7 @@ function ChatDecision(
   );
   const approval = pending?.approvals[0];
   const question = pending?.userInputs[0];
+  if (props.decision.kind === "plan") return <PlanDecision {...props} />;
   if (approval) return <ApprovalDecision key={approval.requestId} {...props} approval={approval} />;
   if (question) return <QuestionDecision key={question.requestId} {...props} question={question} />;
   return (
@@ -256,6 +261,137 @@ function ChatDecision(
       <Button className="self-start" onClick={() => props.openChat(thread.id)}>
         Open chat
       </Button>
+    </Frame>
+  );
+}
+
+/** A chat's plan. It opens with the part for people, and the technical part is one press away. */
+function PlanDecision(
+  props: DecisionActions & { readonly decision: Extract<Decision, { source: "chat" }> },
+) {
+  const { thread } = props.decision;
+  const { environmentId, id: threadId } = thread;
+  const rows = useAtomValue(
+    environmentThreadDetails.visibleTurnItemsAtom(scopeThreadRef(environmentId, threadId)),
+  );
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const send = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
+  const setMode = useOrchestrationCommand(threadEnvironment.setInteractionMode, {
+    reportFailure: false,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const last = rows.findLast(
+    ({ item }) =>
+      item.type === "proposed_plan" || (item.type === "assistant_message" && item.text !== ""),
+  );
+  // An agent often says a last sentence after its plan. One without a plan answered in words only.
+  const turn = rows.filter(({ item }) => item.runId === last?.item.runId);
+  const plan = turn.findLast(({ item }) => item.type === "proposed_plan")?.item;
+  const markdown =
+    plan?.type === "proposed_plan"
+      ? plan.markdown
+      : last?.item.type === "assistant_message"
+        ? last.item.text
+        : null;
+  const read = markdown === null ? null : readPlan(markdown);
+  const disabled = busy || !canOperate || read === null;
+
+  const tell = async (text: string, build: boolean, said: string) => {
+    setBusy(true);
+    setError(null);
+    // A message alone leaves the chat in the mode where it may only plan.
+    const locked = build
+      ? failureMessage(
+          await setMode({ environmentId, input: { threadId, interactionMode: "default" } }),
+          "The agent can't start building. Try again.",
+        )
+      : null;
+    if (locked) {
+      setError(locked);
+      setBusy(false);
+      return;
+    }
+    const failed = failureMessage(
+      await send({
+        environmentId,
+        input: {
+          threadId,
+          message: { messageId: newMessageId(), role: "user", text, attachments: [] },
+          runtimeMode: thread.runtimeMode,
+          interactionMode: build ? "default" : "plan",
+          ...(build && plan?.type === "proposed_plan"
+            ? { sourceProposedPlan: { threadId, planId: plan.planId } }
+            : {}),
+          createdAt: new Date().toISOString(),
+        },
+      }),
+      "That didn't reach the agent. Try again.",
+    );
+    if (failed) {
+      // Nobody builds, so the plan has to stay on Home.
+      if (build) await setMode({ environmentId, input: { threadId, interactionMode: "plan" } });
+      setError(failed);
+      setBusy(false);
+    } else props.onSettled(said);
+  };
+
+  return (
+    <Frame
+      {...props}
+      heading={(markdown === null ? null : proposedPlanTitle(markdown)) ?? props.decision.title}
+      error={error}
+      onOpenChat={() => props.openChat(threadId)}
+      ifYouWait="Nothing changes. The plan waits for you, and your other work keeps going."
+    >
+      {read === null || markdown === null ? (
+        <p className="text-muted-foreground" role="status">
+          Loading the plan…
+        </p>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          {read.plain && !all ? <h3 className="text-muted-foreground">In plain words</h3> : null}
+          <div className="max-h-[32rem] overflow-auto rounded-xl border border-border bg-card p-3">
+            <AssistantMessageMarkdown
+              text={all ? markdown : read.start}
+              cwd={undefined}
+              className="text-sm"
+            />
+          </div>
+          <Button
+            size="sm"
+            variant="ghost-muted"
+            className="-ms-2.5 self-start"
+            onClick={() => setAll(!all)}
+          >
+            {all ? "Show less" : "Show the whole plan"}
+          </Button>
+        </div>
+      )}
+      <AnswerButton
+        label="Looks good, build it"
+        primary
+        disabled={disabled}
+        onClick={() => void tell(BUILD_IT, true, "It's building your plan now.")}
+      />
+      <p className="text-xs text-muted-foreground">
+        It builds right in your project, not in a separate copy.
+      </p>
+      {read !== null && read.plain === null ? (
+        <AnswerButton
+          label="Say it in plain words first"
+          primary={false}
+          disabled={disabled}
+          onClick={() => void tell(SAY_IT_PLAIN, false, "It's writing the plan in plain words.")}
+        />
+      ) : null}
+      <OwnAnswer
+        label="Change the plan"
+        placeholder="What should be different?"
+        disabled={disabled}
+        onSend={(text) => void tell(changePlan(text), false, "It's changing the plan.")}
+      />
     </Frame>
   );
 }
@@ -756,6 +892,10 @@ function TaskDecision(
 
   const finish = () =>
     void attempt(async () => {
+      if (task.projectId)
+        await client.agents
+          .appStop({ projectId: task.projectId, taskId: task.id })
+          .catch(() => undefined);
       const added =
         copy?.type === "ready" ? await client.agents.copyAdd({ taskId: task.id }) : null;
       if (added?.type === "clash") {
@@ -823,6 +963,15 @@ function TaskDecision(
               threadId={pageThread}
               page={copy.page}
               title={task.title}
+            />
+          ) : copy !== null && copy.type !== "none" && copy.page === null && task.projectId ? (
+            <RunIt
+              environmentId={environmentId}
+              projectId={task.projectId}
+              taskId={task.id}
+              title={task.title}
+              canStart={access.canMutateAgents}
+              onFix={(message) => reply(message, "The worker is finding out why.")}
             />
           ) : null}
           {note}

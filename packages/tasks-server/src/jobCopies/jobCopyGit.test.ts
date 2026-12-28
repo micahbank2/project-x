@@ -308,8 +308,40 @@ it.layer(NodeServices.layer)("a job's own copy", (it) => {
       assert.equal(yield* pageAfter("site/look.css", "p {}"), "site/index.html");
       assert.equal(yield* pageAfter("site/about.html", "<p>Us</p>"), "site/about.html");
       assert.equal(yield* pageAfter("index.html", "<p>Home</p>"), "index.html");
-      assert.isNull(yield* pageAfter("package.json", "{}"));
+      assert.isNull(yield* pageAfter("package.json", '{"scripts":{"dev":"vite"}}'));
     }),
+  );
+
+  it.effect(
+    "fills a folder with what the person would get, and keeps what an app wrote there",
+    () =>
+      Effect.gen(function* () {
+        const { root, jobs, copy, file, folder } = yield* setUp();
+        const path = yield* copy();
+        file(path, "page.txt").write(change(0, "ONE"));
+        file(root, "page.txt").write(change(8, "NINE"));
+        const shown = NodePath.join(folder, "shown");
+        yield* jobs.stage(root, TASK, shown);
+        assert.equal(file(shown, "page.txt").read(), change(0, "ONE").replace("nine", "NINE"));
+        assert.equal(file(shown, ".env").read(), "KEY=1");
+
+        // A started app writes files. None of them may reach the project or the job.
+        NodeFS.mkdirSync(NodePath.join(shown, "node_modules"));
+        file(shown, "node_modules/installed").write("yes");
+        file(shown, "junk.txt").write("junk");
+        file(shown, "page.txt").write("changed by the app");
+        const { files } = yield* jobs.look(root, TASK, true);
+        assert.deepEqual(files, [{ path: "page.txt", added: 1, removed: 1 }]);
+        yield* jobs.stage(root, null, shown);
+        assert.equal(file(shown, "page.txt").read(), change(8, "NINE"));
+        assert.isFalse(file(shown, "junk.txt").exists());
+        assert.isTrue(file(shown, "node_modules/installed").exists());
+        assert.isFalse(file(root, "junk.txt").exists());
+
+        NodeFS.rmSync(shown, { recursive: true });
+        yield* jobs.stage(root, TASK, shown);
+        assert.isTrue(file(shown, "page.txt").exists());
+      }),
   );
 
   it.effect("says a folder without its own saved versions cannot have copies", () =>

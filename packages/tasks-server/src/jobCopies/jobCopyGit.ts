@@ -4,6 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
+import { hasApp } from "./appCommand.ts";
 import { makeChangeGit } from "./changeGit.ts";
 import { newWords } from "./newWords.ts";
 
@@ -250,7 +251,7 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
 
   /**
    * The page a person would open to see the work: a changed one, or the one a changed style or
-   * picture belongs to. None where a package.json says the project has to be built or run first.
+   * picture belongs to. None where the page belongs to an app that has to be started first.
    */
   const pageOf = Effect.fn("jobCopyGit.pageOf")(function* (
     folder: string,
@@ -276,7 +277,10 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
     for (const page of new Set([...changed, ...owners])) {
       if (!(yield* has(page))) continue;
       const built = yield* Effect.forEach(above(path.dirname(page)), (directory) =>
-        has(directory, "package.json"),
+        hasApp(path.join(folder, directory)).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+        ),
       );
       return built.includes(true) ? null : { folder, path: path.join(folder, page) };
     }
@@ -431,6 +435,45 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
     } satisfies JobCopyAddResult;
   });
 
+  /** The job's work as it was last saved, to tell when a started app is behind it. */
+  const workOf = Effect.fn("jobCopyGit.workOf")(function* (root: string, taskId: string) {
+    const tip = yield* commitOf(root, jobRef(taskId, "tip"));
+    return tip === null ? null : yield* treeOf(root, tip);
+  });
+
+  /**
+   * Fills a folder with the app as the person would get it, to start it there. What a started app
+   * writes then never ends up in the project or in the job's work. Files Git ignores stay, so what
+   * the last start installed is used again.
+   */
+  const stage = Effect.fn("jobCopyGit.stage")(function* (
+    root: string,
+    taskId: string | null,
+    folder: string,
+  ) {
+    let tree: string | null = null;
+    if (taskId !== null) {
+      yield* save(root, taskId);
+      const compared = yield* compare(root, taskId);
+      if (compared !== null) tree = compared.tree ?? (yield* treeOf(root, compared.tip));
+    }
+    tree ??= yield* treeOf(root, yield* snapshot(root));
+    const top = yield* run(path.dirname(folder), ["-C", folder, "rev-parse", "--show-toplevel"], {
+      allowFailure: true,
+    });
+    const ready =
+      top.exitCode === 0 &&
+      (yield* fileSystem.realPath(top.stdout.trim())) === (yield* fileSystem.realPath(folder));
+    if (!ready) {
+      yield* fileSystem.remove(folder, { recursive: true, force: true });
+      yield* run(root, ["worktree", "prune"]);
+      yield* run(root, ["worktree", "add", "--force", "--detach", "--no-checkout", folder, "HEAD"]);
+    }
+    yield* run(folder, ["read-tree", "--reset", "-u", tree]);
+    yield* run(folder, ["clean", "-ffdq"]);
+    yield* copyPrivateSettings(root, folder);
+  });
+
   /** Jobs whose copy differs from the project as they last matched it. */
   const waiting = Effect.fn("jobCopyGit.waiting")(function* (root: string) {
     const listed = yield* run(root, ["for-each-ref", "--format=%(refname) %(tree)", `${REFS}/`], {
@@ -469,6 +512,8 @@ export const makeJobCopyGit = Effect.fn("makeJobCopyGit")(function* <E>(run: Run
         })),
       ),
     changeFiles: changes.files,
+    workOf,
+    stage,
     undoChange: changes.undo,
     waiting,
   };

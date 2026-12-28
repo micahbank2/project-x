@@ -123,6 +123,9 @@ export interface TasksWebRpcClient {
     readonly sitePut: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.sitePut>;
     readonly siteRemove: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteRemove>;
     readonly siteKeep: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.siteKeep>;
+    readonly appLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.appLook>;
+    readonly appStart: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.appStart>;
+    readonly appStop: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.appStop>;
     readonly pausedProjects: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.pausedProjects>;
     readonly pauseProject: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.pauseProject>;
     readonly factoryLook: RpcUnaryMethod<typeof TASK_AGENTS_RPC_METHODS.factoryLook>;
@@ -456,6 +459,12 @@ export function createTasksWebRpcClient(
         request("agents.siteRemove", "canMutateAgents", TASK_AGENTS_RPC_METHODS.siteRemove, input),
       siteKeep: (input) =>
         request("agents.siteKeep", "canMutateAgents", TASK_AGENTS_RPC_METHODS.siteKeep, input),
+      appLook: (input) =>
+        request("agents.appLook", "canReadAgents", TASK_AGENTS_RPC_METHODS.appLook, input),
+      appStart: (input) =>
+        request("agents.appStart", "canMutateAgents", TASK_AGENTS_RPC_METHODS.appStart, input),
+      appStop: (input) =>
+        request("agents.appStop", "canMutateAgents", TASK_AGENTS_RPC_METHODS.appStop, input),
       pausedProjects: (input) =>
         request(
           "agents.pausedProjects",
