@@ -42,6 +42,11 @@ export const GLASSHOUSE_WEB_FEATURE = defineExperimentalWebFeature({
       path: "/project",
       load: () => import("./ProjectPage").then((module) => ({ default: module.ProjectPage })),
     },
+    {
+      id: "start",
+      path: "/start",
+      load: () => import("./StartPage").then((module) => ({ default: module.StartPage })),
+    },
   ],
   navigation: [
     {

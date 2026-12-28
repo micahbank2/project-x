@@ -135,6 +135,13 @@ export function HomePage() {
           </Button>
         ) : null}
         <SetUpLead />
+        <Button
+          size="sm"
+          className="shrink-0"
+          onClick={() => void navigate({ to: "/start" } as never)}
+        >
+          New idea
+        </Button>
         {online === null ? null : (
           <PutOnline projects={onlineProjects} start={online} onClose={() => setOnline(null)} />
         )}

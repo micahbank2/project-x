@@ -14,6 +14,7 @@ import type {
 } from "@t3tools/client-runtime/state/thread-requests";
 import {
   AuthOrchestrationOperateScope,
+  type EnvironmentId,
   type ProviderApprovalDecision,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -32,6 +33,7 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { explainApproval } from "./explainRequest";
 import type { AddedChange } from "./changes";
 import { whoLooked } from "./factory";
+import { splitWhy } from "./idea";
 import { isChecking, readOption, readOutput, whyHere, type Decision } from "./inbox";
 import { ChangedFiles, Clash, settleClash } from "./JobCopyParts";
 import { readReceipt } from "./receipt";
@@ -55,7 +57,7 @@ const REMOVE_REASONS = [
   "It got something wrong",
 ];
 
-function failureMessage(result: unknown, fallback: string): string | null {
+export function failureMessage(result: unknown, fallback: string): string | null {
   const value = result as { _tag?: string };
   if (value?._tag !== "Failure") return null;
   if (isAtomCommandInterrupted(value as never)) return fallback;
@@ -179,7 +181,7 @@ function AnswerButton(props: {
 }
 
 /** A typed answer: a button that opens one line to write in. */
-function OwnAnswer(props: {
+export function OwnAnswer(props: {
   readonly label: string;
   readonly placeholder: string;
   readonly disabled: boolean;
@@ -445,13 +447,46 @@ function QuestionDecision(
 ) {
   const { question: request } = props;
   const { thread } = props.decision;
-  const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
+  const [error, setError] = useState<string | null>(null);
+  const only = request.questions.length === 1 ? request.questions[0]! : null;
+  const asked = only ? splitWhy(only.question) : null;
+  return (
+    <Frame
+      {...props}
+      heading={asked ? asked.ask : props.decision.title}
+      error={error}
+      onOpenChat={() => props.openChat(thread.id)}
+      ifYouWait="This chat waits for you. Your other chats keep going."
+    >
+      {asked?.why ? <p className="text-muted-foreground">{asked.why}</p> : null}
+      <QuestionAnswers
+        environmentId={thread.environmentId}
+        threadId={thread.id}
+        request={request}
+        onError={setError}
+        onSettled={props.onSettled}
+      />
+    </Frame>
+  );
+}
+
+/** The answers to a chat's question: tap one, pick several, or type your own. */
+export function QuestionAnswers(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly request: ThreadPendingUserInput;
+  readonly onError: (error: string | null) => void;
+  readonly onSettled: (said: string) => void;
+  /** A typed answer offered as a button, such as letting the agent choose. */
+  readonly shortcut?: string;
+}) {
+  const { request, environmentId, threadId } = props;
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const respond = useOrchestrationCommand(threadEnvironment.respondToUserInput, {
     reportFailure: false,
   });
   const [drafts, setDrafts] = useState<Record<string, PendingUserInputDraftAnswer>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const questions = request.questions;
   const only = questions.length === 1 ? questions[0]! : null;
   const oneTap = only !== null && !only.multiSelect;
@@ -462,16 +497,16 @@ function QuestionDecision(
     const answers = buildPendingUserInputAnswers(questions, answered);
     if (answers === null || disabled) return;
     setBusy(true);
-    setError(null);
+    props.onError(null);
     const failed = failureMessage(
       await respond({
-        environmentId: thread.environmentId,
-        input: { threadId: thread.id, requestId: request.requestId, answers },
+        environmentId,
+        input: { threadId, requestId: request.requestId, answers },
       }),
       "Your answer didn't go through. Try again.",
     );
     setBusy(false);
-    if (failed) setError(failed);
+    if (failed) props.onError(failed);
     else props.onSettled(said);
   };
 
@@ -492,21 +527,15 @@ function QuestionDecision(
   };
 
   return (
-    <Frame
-      {...props}
-      heading={only ? only.question : props.decision.title}
-      error={error}
-      onOpenChat={() => props.openChat(thread.id)}
-      ifYouWait="This chat waits for you. Your other chats keep going."
-    >
+    <>
       {questions.map((entry) => {
         const chosen = drafts[entry.id]?.selectedOptionValues ?? [];
         return (
           <fieldset key={entry.id} className="flex min-w-0 flex-col gap-2">
             {only ? (
-              <legend className="sr-only">{entry.question}</legend>
+              <legend className="sr-only">{splitWhy(entry.question).ask}</legend>
             ) : (
-              <legend className="mb-2 font-medium">{entry.question}</legend>
+              <legend className="mb-2 font-medium">{splitWhy(entry.question).ask}</legend>
             )}
             {entry.options.map((option) => {
               const value = option.value ?? option.label;
@@ -549,12 +578,25 @@ function QuestionDecision(
           onSend={(text) => void send({ [only.id]: { customAnswer: text } }, `You said: ${text}`)}
         />
       ) : null}
+      {props.shortcut && only && only.allowCustomAnswer !== false ? (
+        <Button
+          size="sm"
+          variant="ghost-muted"
+          className="-ms-2.5 self-start"
+          disabled={disabled}
+          onClick={() =>
+            void send({ [only.id]: { customAnswer: props.shortcut! } }, props.shortcut!)
+          }
+        >
+          {props.shortcut}
+        </Button>
+      ) : null}
       {live ? null : (
         <p className="text-muted-foreground">
           The agent stopped before you answered. Open the chat to answer there.
         </p>
       )}
-    </Frame>
+    </>
   );
 }
 

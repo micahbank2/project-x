@@ -21,6 +21,7 @@ import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useLocalStorage } from "../hooks/useLocalStorage";
 import { cn } from "../lib/utils";
 import {
   isSidebarThreadClaimed,
@@ -33,10 +34,11 @@ import { ChangeList } from "./ChangesView";
 import { DecisionDetail } from "./DecisionDetail";
 import { boardOf, doneToday } from "./factory";
 import { FactoryFrame } from "./FactoryFrame";
+import { IDEAS_KEY, NO_IDEAS, SavedIdeas } from "./idea";
 import { type Decision, decisionsOf, type EnvironmentTasks } from "./inbox";
 import { displayTitle, needsYou, timeOf } from "./model";
 import { type Notice, NoticeBar } from "./NoticeBar";
-import { openFactory, openTasksSection, projectKey } from "./openProject";
+import { openFactory, openIdea, openTasksSection, projectKey } from "./openProject";
 import {
   clock,
   fromAutomation,
@@ -91,6 +93,8 @@ export function ProjectPage() {
 function OneProject({ project, tab }: { readonly project: EnvironmentProject; readonly tab: Tab }) {
   const router = useRouter();
   const startChat = useNewThreadHandler();
+  const [ideas] = useLocalStorage(IDEAS_KEY, NO_IDEAS, SavedIdeas);
+  const idea = ideas[projectKey(project)];
   const now = useNow();
   const chats = useProjectChats(project);
   const show = (next: Tab) =>
@@ -111,6 +115,18 @@ function OneProject({ project, tab }: { readonly project: EnvironmentProject; re
             {active === null ? "" : active === "now" ? "Active now" : `Active ${active} ago`}
           </p>
           <div className="min-w-0 flex-1 lg:hidden" />
+          {idea ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => openIdea(router, project)}
+            >
+              {idea.started === 0
+                ? "Finish your idea"
+                : `Stage ${idea.started} of ${idea.plan?.length ?? idea.started}`}
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="outline"

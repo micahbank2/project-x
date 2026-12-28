@@ -1,6 +1,10 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { DEFAULT_RUNTIME_MODE, type VcsStatusResult } from "@t3tools/contracts";
+import {
+  DEFAULT_RUNTIME_MODE,
+  type ModelSelection,
+  type VcsStatusResult,
+} from "@t3tools/contracts";
 import {
   type Bot,
   defaultBotAppearance,
@@ -72,6 +76,33 @@ function useCurrentInstructions(lists: ReturnType<typeof useBotSectionLists>) {
   }, [lists]);
 }
 
+/** Makes a project's lead, and gives its chat once that is there. */
+export async function createLead(
+  project: Pick<EnvironmentProject, "environmentId" | "id" | "title">,
+  model: ModelSelection,
+) {
+  const { environmentId } = project;
+  const id = TaskAgentId.make(`bot:${randomUUID()}`);
+  const saved = await readTasksWebClient(environmentId).bots.save({
+    id,
+    projectId: project.id,
+    allowedProjectIds: [project.id],
+    name: `${project.title} lead`,
+    appearance: defaultBotAppearance(id),
+    config: {
+      role: LEAD_ROLE,
+      instructions: LEAD_INSTRUCTIONS,
+      modelSelection: model,
+      runtimeMode: DEFAULT_RUNTIME_MODE,
+    },
+  });
+  botsChanged();
+  const chat = scopeThreadRef(environmentId, saved.threadId);
+  if (!(await waitForThreadShell(chat)))
+    throw new Error("Your lead is ready. Open it under Bots in the sidebar.");
+  return chat;
+}
+
 /** Offers a lead for the projects that have none. Gone once every project has one. */
 export function SetUpLead() {
   const projects = useProjects();
@@ -130,24 +161,7 @@ export function LeadForm(props: {
     setBusy(true);
     setError(null);
     try {
-      const id = TaskAgentId.make(`bot:${randomUUID()}`);
-      const saved = await readTasksWebClient(environmentId).bots.save({
-        id,
-        projectId: project.id,
-        allowedProjectIds: [project.id],
-        name: `${project.title} lead`,
-        appearance: defaultBotAppearance(id),
-        config: {
-          role: LEAD_ROLE,
-          instructions: LEAD_INSTRUCTIONS,
-          modelSelection: model,
-          runtimeMode: DEFAULT_RUNTIME_MODE,
-        },
-      });
-      botsChanged();
-      const chat = scopeThreadRef(environmentId, saved.threadId);
-      if (!(await waitForThreadShell(chat)))
-        throw new Error("Your lead is ready. Open it under Bots in the sidebar.");
+      const chat = await createLead(project, model);
       props.onClose();
       if (props.stay) return;
       void navigate({

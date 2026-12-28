@@ -13,6 +13,7 @@ import {
 } from "./inbox";
 import { fromAutomation, saysWhen, weekOf } from "./projectSchedule";
 import { boardOf, doneToday, whoLooked } from "./factory";
+import { readCheck, readPlan, readTalk, splitWhy } from "./idea";
 import { readReceipt } from "./receipt";
 import { titleEmoji } from "./emojiForTitle";
 import { hasEarlierInstructions, LEAD_INSTRUCTIONS } from "./leadInstructions";
@@ -272,5 +273,78 @@ describe("a worker's receipt", () => {
   it("keeps a note that has no lists as it is", () => {
     for (const text of ["I checked the page and it works.", "Checked:\nall of it, twice"])
       expect(readReceipt(text).note.replace("\n\n", "\n")).toBe(text);
+  });
+});
+
+describe("a new idea", () => {
+  const CHECK = `Did I get this right?
+A page where neighbors book a dog walk.
+Can it be built: Yes. The hardest part is **card payments**.
+Already exists:
+- [Rover](https://rover.com), but it takes a cut
+Must have:
+- Pick a day
+- Pay by card
+Not doing:
+- An app from the App Store
+You didn't mention:
+- People will type their home address.`;
+  const PLAN = `The plan
+1. A page you can open: your prices and photos.
+When it's done, you can: open it on your phone.
+**2. People can book: pick a day and a time.**
+- When it's done, you can book a pretend walk.`;
+
+  it("reads what the lead understood", () => {
+    expect(readCheck(CHECK)).toMatchObject({
+      summary: "A page where neighbors book a dog walk.",
+      answer: "yes",
+      hardest: "The hardest part is card payments.",
+      lists: { must: ["Pick a day", "Pay by card"], later: [], not: ["An app from the App Store"] },
+    });
+    expect(readCheck("I started the job.")).toBeNull();
+  });
+
+  it("reads the plan in stages", () => {
+    expect(readPlan(PLAN)?.stages).toEqual([
+      {
+        title: "A page you can open",
+        what: "Your prices and photos.",
+        tryIt: "Open it on your phone.",
+      },
+      { title: "People can book", what: "Pick a day and a time.", tryIt: "Book a pretend walk." },
+    ]);
+    expect(readPlan("The plan is good.")).toBeNull();
+  });
+
+  it("splits a question from its reason", () => {
+    expect(splitWhy("Who is it for?\nWhy I'm asking: it decides who signs in.")).toEqual({
+      ask: "Who is it for?",
+      why: "it decides who signs in.",
+    });
+    expect(splitWhy("Who is it for?").why).toBeNull();
+  });
+
+  it("goes by what the lead sent after the person's last message", () => {
+    const item = (entry: object) => ({ item: entry });
+    const items = [
+      item({ type: "user_message", messageId: "1", text: "New idea: Dog walks" }),
+      item({
+        type: "user_input_request",
+        requestId: "r",
+        questions: [{ id: "q", question: "Who is it for?", options: [] }],
+      }),
+      item({ type: "assistant_message", messageId: "2", text: CHECK, streaming: false }),
+    ];
+    const read = (visibleTurnItems: ReadonlyArray<object>) =>
+      readTalk({
+        visibleTurnItems,
+        runtimeRequests: [{ id: "r", answers: { q: "My street (Recommended)" } }],
+        messages: [],
+      } as never);
+    expect(read(items).heard).toEqual([{ id: "r:q", ask: "Who is it for?", said: "My street" }]);
+    expect(read(items).step?.kind).toBe("check");
+    const yes = item({ type: "user_message", messageId: "3", text: "That's right." });
+    expect(read([...items, yes]).step).toBeNull();
   });
 });
