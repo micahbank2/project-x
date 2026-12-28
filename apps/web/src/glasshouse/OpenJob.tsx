@@ -9,7 +9,9 @@ import { type CSSProperties, useState } from "react";
 import { Button } from "../components/ui/button";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { DecisionDetail } from "./DecisionDetail";
+import type { JobCard } from "./factory";
 import type { Decision } from "./inbox";
+import { LiveCard } from "./LiveCard";
 import { type Notice, NoticeBar } from "./NoticeBar";
 import { projectKey } from "./ProjectPicker";
 import { bringBack, putAside, tomorrowMorning } from "./putAside";
@@ -24,6 +26,8 @@ export function OpenJob(props: {
   readonly taskId: string | null;
   readonly title: string;
   readonly decision: Decision | null;
+  /** The job while a worker is on it. */
+  readonly working: JobCard | null;
   readonly onClose: () => void;
   readonly style: CSSProperties | undefined;
 }) {
@@ -37,6 +41,13 @@ export function OpenJob(props: {
   const [online, setOnline] = useState(false);
   const asking = decision !== null && decision.marker !== settled ? decision : null;
   const showsDetails = taskId !== null && (details || asking === null);
+
+  const workerChat = asking === null ? (props.working?.threadId ?? null) : null;
+  const openChat = (threadId: ThreadId) =>
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
+    });
 
   const done = (answered: Decision, next: Notice) => {
     setSettled(answered.marker);
@@ -90,6 +101,14 @@ export function OpenJob(props: {
           onClose={() => setOnline(false)}
         />
       ) : null}
+      {workerChat === null ? null : (
+        <LiveCard
+          environmentId={environmentId}
+          threadId={workerChat}
+          who={props.working?.worker ?? "A worker"}
+          onOpenChat={() => openChat(workerChat)}
+        />
+      )}
       {showsDetails ? (
         <TaskTabPanel
           environmentId={environmentId}
@@ -122,12 +141,7 @@ export function OpenJob(props: {
               putAside(asking, { reason });
               done(asking, { message: "Removed from Home.", undoKey: asking.key });
             }}
-            openChat={(threadId) =>
-              void navigate({
-                to: "/$environmentId/$threadId",
-                params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
-              })
-            }
+            openChat={openChat}
           />
         </div>
       ) : notice === null ? (

@@ -291,6 +291,18 @@ function ApprovalDecision(
   const live = approval.responseCapability === "live";
   const explained = explainApproval(approval);
   const loss = hardToUndo(approval);
+  const already = explained.steps.filter((step) =>
+    /^(?:Delete|Remove|Throw away|Replace) /u.test(step),
+  );
+  // The red box names one loss. With more than one, every step stays in view.
+  const steps =
+    loss === null
+      ? explained.steps
+      : explained.understood
+        ? already.length === 1
+          ? explained.steps.filter((step) => !already.includes(step))
+          : explained.steps
+        : [];
   const showRaw = explained.showRaw || loss !== null;
   const showDetails = showRaw || detailsOpen;
   const buttons = DECISION_LABELS.filter(
@@ -334,12 +346,11 @@ function ApprovalDecision(
       ifYouWait="Nothing happens. This chat waits, and your other chats keep going."
     >
       {loss === null ? null : <HardToUndoWarning loss={loss} />}
-      {loss !== null && (!explained.understood || explained.steps.length === 1) ? null : explained
-          .steps.length === 1 ? (
-        <p>{explained.steps[0]}</p>
+      {steps.length === 0 ? null : steps.length === 1 ? (
+        <p>{loss === null ? steps[0] : `It also does this: ${steps[0]}`}</p>
       ) : (
         <ol className="list-decimal space-y-1 ps-5">
-          {explained.steps.map((step, index) => (
+          {steps.map((step, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- steps never reorder and two may read alike
             <li key={index}>{step}</li>
           ))}

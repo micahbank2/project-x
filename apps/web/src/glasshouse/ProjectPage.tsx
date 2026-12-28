@@ -30,6 +30,7 @@ import {
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { Busy } from "./Busy";
+import { LiveLine } from "./LiveCard";
 import { ChangeList } from "./ChangesView";
 import { DecisionDetail } from "./DecisionDetail";
 import { boardOf, doneToday } from "./factory";
@@ -243,8 +244,11 @@ function Overview(props: {
     runs: facts.runs,
   });
   const decisions = board.needsYou.filter((decision) => !isPutAside(aside, decision, now));
-  const working = chats.filter(isThreadWorking);
   const jobsOn = [...board.building, ...board.checking].filter((card) => card.startedAt !== null);
+  // A worker's own chat stands for its job, which is listed already.
+  const working = chats.filter(
+    (thread) => isThreadWorking(thread) && !jobsOn.some((card) => card.threadId === thread.id),
+  );
   const finished = doneToday(facts.done, here?.unadded ?? new Set(), now);
   const next = [
     ...(automations ?? []).map((entry) => fromAutomation(entry)),
@@ -286,6 +290,7 @@ function Overview(props: {
                       busy
                       title={lead.agent.name}
                       side="Talking or handing out work"
+                      live={<LiveLine environmentId={environmentId} threadId={lead.threadId} />}
                       onOpen={() => openFactory(router, project)}
                     />,
                   ]
@@ -296,6 +301,11 @@ function Overview(props: {
                   busy
                   title={card.task.title}
                   side={`${card.worker ?? "A worker"}, ${formatAgo(card.startedAt, now)}`}
+                  live={
+                    card.threadId === null ? null : (
+                      <LiveLine environmentId={environmentId} threadId={card.threadId} />
+                    )
+                  }
                   onOpen={() => openFactory(router, project)}
                 />
               )),
@@ -305,6 +315,7 @@ function Overview(props: {
                   busy
                   title={displayTitle(thread.title)}
                   side="Chat"
+                  live={<LiveLine environmentId={thread.environmentId} threadId={thread.id} />}
                   onOpen={() => openChat(thread.environmentId, thread.id)}
                 />
               )),
@@ -360,6 +371,7 @@ function Line(props: {
   readonly title: string;
   readonly side: string;
   readonly busy?: boolean;
+  readonly live?: ReactNode;
   readonly onOpen: () => void;
 }) {
   return (
@@ -370,7 +382,10 @@ function Line(props: {
         className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-start outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <TitleEmoji title={props.title} className="size-5" />
-        <span className="min-w-0 flex-1 truncate">{props.title}</span>
+        <span className="min-w-0 flex-1 py-1">
+          <span className="block truncate">{props.title}</span>
+          {props.live ? <span className="block text-muted-foreground">{props.live}</span> : null}
+        </span>
         <span className="shrink-0 text-muted-foreground tabular-nums">{props.side}</span>
         {props.busy ? <Busy /> : null}
       </button>

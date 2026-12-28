@@ -20,6 +20,7 @@ import { ChangesView } from "./ChangesView";
 import { decisionsOf, whyHere, type Decision } from "./inbox";
 import { Busy } from "./Busy";
 import { FACTORY_PROJECT_KEY } from "./openProject";
+import { LiveLine } from "./LiveCard";
 import { OpenJob } from "./OpenJob";
 import { FactoryFrame } from "./FactoryFrame";
 import { FactorySetUp } from "./FactorySetUp";
@@ -150,6 +151,12 @@ function ProjectFactory(props: {
   const task = [...(here?.tasks ?? []), ...facts.done].find(({ id }) => id === opened);
   // A question asked in a chat has no job behind it.
   const openedTask = opened === null || opened.startsWith("chat:") ? null : opened;
+  const liveOf = (card: JobCard) =>
+    card.threadId === null ? null : (
+      <LiveLine environmentId={environmentId} threadId={card.threadId} />
+    );
+  const openedCard =
+    [...board.building, ...board.checking].find((card) => card.task.id === opened) ?? null;
   const toggle = (job: string) => openJob(job === opened ? null : job);
 
   const switchPause = async () => {
@@ -296,6 +303,7 @@ function ProjectFactory(props: {
                 title={card.task.title}
                 line={busyLine(card, now)}
                 busy={card.startedAt !== null}
+                live={liveOf(card)}
                 open={card.task.id === opened}
                 onOpen={() => toggle(card.task.id)}
               />
@@ -308,6 +316,7 @@ function ProjectFactory(props: {
                 title={card.task.title}
                 line={checkingLine(card, now, paused)}
                 busy={card.startedAt !== null}
+                live={liveOf(card)}
                 open={card.task.id === opened}
                 onOpen={() => toggle(card.task.id)}
               />
@@ -358,6 +367,7 @@ function ProjectFactory(props: {
           taskId={openedTask}
           title={decision?.title ?? task?.title ?? "Job"}
           decision={decision}
+          working={openedCard}
           onClose={() => openJob(null)}
         />
       )}
@@ -414,6 +424,7 @@ function Tile(props: {
   readonly line: string;
   readonly waiting?: boolean;
   readonly busy?: boolean;
+  readonly live?: ReactNode;
   readonly open: boolean;
   readonly onOpen: () => void;
 }) {
@@ -441,6 +452,7 @@ function Tile(props: {
         >
           {props.line}
         </span>
+        {props.live ? <span className="mt-1 block">{props.live}</span> : null}
       </span>
       {props.busy ? <Busy /> : null}
     </button>

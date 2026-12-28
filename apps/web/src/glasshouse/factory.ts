@@ -1,4 +1,4 @@
-import type { EnvironmentId, ModelSelection, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ModelSelection, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   factoryRoleOf,
   type FactorySetup,
@@ -13,7 +13,7 @@ type Worker = Pick<
   TaskAgent,
   "id" | "name" | "enabled" | "archivedAt" | "projectId" | "startStatuses" | "startTags"
 >;
-type Run = Pick<TaskAgentRun, "taskId" | "agentId" | "startedAt" | "completedAt">;
+type Run = Pick<TaskAgentRun, "taskId" | "agentId" | "threadId" | "startedAt" | "completedAt">;
 
 export interface JobCard {
   readonly task: TaskListItem;
@@ -21,6 +21,8 @@ export interface JobCard {
   readonly worker: string | null;
   /** When the worker on it now started. */
   readonly startedAt: string | null;
+  /** The chat of the worker on it now. */
+  readonly threadId: ThreadId | null;
   /** The worker that will take it is busy with another job. */
   readonly behind: boolean;
 }
@@ -84,6 +86,7 @@ export function boardOf(input: {
         task,
         worker: worker?.name ?? null,
         startedAt: run?.startedAt ?? null,
+        threadId: run?.threadId ?? null,
         behind: run === undefined && active.some((entry) => entry.agentId === worker?.id),
       };
     });
