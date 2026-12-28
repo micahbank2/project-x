@@ -556,6 +556,9 @@ function Check(props: {
         <Points title="Later" points={lists.later} Icon={ClockIcon} />
         <Points title="Not doing" points={lists.not} Icon={XIcon} />
       </div>
+      {lists.picked.length > 0 ? (
+        <Note title="What I picked for you" points={lists.picked} />
+      ) : null}
       {lists.unsaid.length > 0 ? <Note title="You didn't mention" points={lists.unsaid} /> : null}
       <Problem text={props.error} />
       <div className="flex flex-col gap-3">

@@ -287,6 +287,8 @@ Must have:
 - Pay by card
 Not doing:
 - An app from the App Store
+What I picked for you:
+- Only you see the bookings
 You didn't mention:
 - People will type their home address.`;
   const PLAN = `The plan
@@ -300,7 +302,12 @@ When it's done, you can: open it on your phone.
       summary: "A page where neighbors book a dog walk.",
       answer: "yes",
       hardest: "The hardest part is card payments.",
-      lists: { must: ["Pick a day", "Pay by card"], later: [], not: ["An app from the App Store"] },
+      lists: {
+        must: ["Pick a day", "Pay by card"],
+        later: [],
+        not: ["An app from the App Store"],
+        picked: ["Only you see the bookings"],
+      },
     });
     expect(readCheck("I started the job.")).toBeNull();
   });

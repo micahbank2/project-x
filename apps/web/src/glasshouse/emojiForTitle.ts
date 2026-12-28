@@ -176,6 +176,7 @@ const TOPICS: Readonly<Record<string, string>> = {
   "🔖": "bookmark save",
   "📝": "note journal draft summary changelog",
   "🏷️": "tag label coupon discount sale",
+  "🧮": "calculator calc math sum",
 };
 
 /** What is done. Used only when no telling topic is found. */

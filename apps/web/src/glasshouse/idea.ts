@@ -23,7 +23,7 @@ export function splitWhy(question: string): { readonly ask: string; readonly why
   return { ask: ask.trim() || question, why: why?.trim() || null };
 }
 
-type CheckList = "exists" | "must" | "later" | "not" | "unsaid";
+type CheckList = "exists" | "must" | "later" | "not" | "picked" | "unsaid";
 
 export interface IdeaCheck {
   readonly kind: "check";
@@ -49,6 +49,7 @@ const LISTS: ReadonlyArray<readonly [CheckList, RegExp]> = [
   ["must", /^(?:it )?must have:?$/iu],
   ["later", /^(?:nice to have )?later:?$/iu],
   ["not", /^not doing:?$/iu],
+  ["picked", /^what i picked(?: for you)?:?$/iu],
   ["unsaid", /^(?:one thing )?you didn['’]t mention:?$/iu],
 ];
 
@@ -70,6 +71,7 @@ export function readCheck(text: string): IdeaCheck | null {
     must: [],
     later: [],
     not: [],
+    picked: [],
     unsaid: [],
   };
   const summary: Array<string> = [];
