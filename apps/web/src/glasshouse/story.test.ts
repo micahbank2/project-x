@@ -105,6 +105,42 @@ describe("the story of a job", () => {
     expect(story.chapters.map(({ ended }) => ended)).toEqual([null, "No faults found.", null]);
   });
 
+  it("names the files that a script changed, and what a checker decided", () => {
+    const told = tellStory(
+      [run("build", "builder-1"), run("check", "factory-checker:p")],
+      new Map([
+        [
+          "build",
+          [
+            test("r1", 0),
+            item("r1", 1, {
+              type: "checkpoint",
+              files: [{ path: "calc.js" }, { path: "a/b.css" }],
+            }),
+          ],
+        ],
+        [
+          "check",
+          [
+            read("c1", 2, "/a/calc.js"),
+            says("c1", 3, "It adds up."),
+            item("c1", 3, {
+              type: "dynamic_tool",
+              toolName: "mcp__t3-code__task_update",
+              input: { status: "To Do" },
+            }),
+            item("c1", 3, { type: "checkpoint", files: [] }),
+          ],
+        ],
+      ]),
+      names,
+    );
+    expect(told.chapters.map(({ changed, verdict, ended }) => [changed, verdict, ended])).toEqual([
+      ["calc.js and b.css", null, null],
+      [null, "Found something wrong and sent it back.", "It adds up."],
+    ]);
+  });
+
   it("says so when the last try failed", () => {
     const sad = tellStory(
       [run("build", "builder-1")],

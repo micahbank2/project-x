@@ -34,7 +34,7 @@ describe("what a worker does now", () => {
       "🧪",
       "Check the total adds up",
     ],
-    [command("ls src", { status: "running" }), "⚙️", "List the files in “src”"],
+    [command("ls src", { status: "running" }), "📖", "List the files in “src”"],
     [command("x=$(foo) | bar", { status: "running" }), "⚙️", "Running a command"],
     [
       item({
@@ -78,6 +78,28 @@ describe("what a worker does now", () => {
     ]);
     expect(live?.before.map(({ says }) => says)).toEqual(["Changed a.html"]);
     expect(look([command("make", { description: "Check the total" })])?.now.says).toBe("Thinking");
+  });
+
+  it.each([
+    [
+      "cat > t.mjs <<'EOF'\nconst b = await chromium.launch();\n// npm install\nEOF\nnode t.mjs",
+      "🌐",
+    ],
+    ["cd /a && npm i playwright", "📦"],
+    ["cd /a && git add -A && git commit -m 'npm test'", "💾"],
+    ["CI=1 npm test", "🧪"],
+  ])("goes by what a command does, not by words inside it", (input, emoji) => {
+    expect(look([command(input, { status: "running" })])?.now.emoji).toBe(emoji);
+  });
+
+  it("does not guess from a word in a script", () => {
+    const script = "python3 - <<'EOF'\ns = open('a.js').read() # npm install, Chrome\nEOF";
+    expect(look([change("a"), command(script)])?.before.map(({ says }) => says)).toEqual([
+      "Changed a",
+    ]);
+    expect(look([command("ls /Applications | grep 'Google Chrome'")])?.before[0]?.emoji).not.toBe(
+      "🌐",
+    );
   });
 
   it("joins repeats, counts files once and keeps its place on its list", () => {

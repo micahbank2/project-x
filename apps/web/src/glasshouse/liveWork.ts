@@ -59,34 +59,48 @@ function field(input: unknown, ...names: ReadonlyArray<string>): string | null {
   return null;
 }
 
-/** Kinds of command a person can picture. The first that fits wins. */
+/** Kinds of command a person can picture, by how a step starts. The first that fits wins. */
 const COMMANDS: ReadonlyArray<readonly [RegExp, string, string, string]> = [
   [
-    /\b(?:vitest|jest|pytest|playwright test|(?:npm|pnpm|yarn|bun)(?: run)? test|go test|cargo test)\b/u,
+    /^(?:(?:npx|bunx|pnpm|yarn)\s+)?(?:vitest|jest|pytest|playwright\s+test|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test|node\s+--test|go\s+test|cargo\s+test)\b/u,
     "🧪",
     "Running the tests",
     "Ran the tests",
   ],
   [
-    /\b(?:npm|pnpm|yarn|bun|pip3?|brew)\b.*\b(?:install|add|ci|i)\b/u,
+    /^(?:npm|pnpm|yarn|bun|pip3?|python3?\s+-m\s+pip|brew)\s+(?:install|add|ci|i)\b|^(?:npx\s+)?playwright\s+install\b/u,
     "📦",
     "Getting software it needs",
     "Got software it needs",
   ],
   [
-    /\b(?:playwright|puppeteer|chrome|chromium|screencapture)\b/iu,
-    "🌐",
-    "Trying it in a browser",
-    "Tried it in a browser",
-  ],
-  [
-    /\b(?:run build|tsc|vite build|next build)\b/u,
+    /^(?:npx\s+)?(?:tsc|vite\s+build|next\s+build)\b|^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?build\b/u,
     "🏗️",
     "Putting the app together",
     "Put the app together",
   ],
-  [/\bgit (?:add|commit)\b/u, "💾", "Saving a version", "Saved a version"],
+  [/^git\s+(?:-C\s+\S+\s+)?commit\b/u, "💾", "Saving a version", "Saved a version"],
 ];
+/** Only a page that really opens counts. The name of a browser alone says nothing. */
+const OPENS_A_PAGE =
+  /\b(?:chromium|firefox|webkit|puppeteer)\s*\.\s*launch|\bpage\.goto\(|--headless\b|--screenshot\b/u;
+
+/** The steps of a command line. Text that a command writes or passes on is not a step. */
+const stepsOf = (command: string) =>
+  command
+    .replace(/<<-?\s*(["']?)(\w+)\1[\s\S]*?(?:\n\s*\2(?=\s|$)|$)/gu, " ")
+    .replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'/gu, "_")
+    .split(/&&|\|\||[;|\n]/u)
+    .map((step) => step.trim().replace(/^(?:\w+=\S*\s+)+/u, ""));
+
+function knownCommand(command: string) {
+  const steps = stepsOf(command);
+  const known = COMMANDS.find(([pattern]) => steps.some((step) => pattern.test(step)));
+  if (known) return known;
+  return OPENS_A_PAGE.test(command)
+    ? ([null, "🌐", "Trying it in a browser", "Tried it in a browser"] as const)
+    : undefined;
+}
 
 export interface Words {
   readonly emoji: string;
@@ -105,14 +119,21 @@ const words = (emoji: string, doing: string, did: string): Words => ({
 
 /** Null when nothing plain can be said about the command. */
 function commandWords(command: string, description: string | undefined): Words | null {
-  const known = COMMANDS.find(([pattern]) => pattern.test(command));
+  const known = knownCommand(command);
   const own = description?.trim().replace(/\.$/u, "");
   // The agent's own words say why, which a command never does.
   if (own) return { emoji: known?.[1] ?? "⚙️", doing: own, did: own, ours: false };
   if (known) return words(known[1], known[2], known[3]);
   const explained = explainApproval({ requestKind: "command", detail: command });
   const says = explained.understood ? explained.steps.at(-1)?.replace(/\.$/u, "") : undefined;
-  return says ? { emoji: "⚙️", doing: says, did: says, ours: false } : null;
+  return says
+    ? {
+        emoji: /^(?:Read|Show|List|Search|Look|Count|Say|Go to)\b/u.test(says) ? "📖" : "⚙️",
+        doing: says,
+        did: says,
+        ours: false,
+      }
+    : null;
 }
 
 /** Null for housekeeping, such as its own list or the job board. */

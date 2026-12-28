@@ -174,7 +174,8 @@ function Told(props: { readonly environmentId: EnvironmentId; readonly facts: Fa
         ))}
       </ol>
       <p className="text-xs text-muted-foreground">
-        Told from the steps that were recorded. Words in quotes are the worker's own.
+        Told from the steps that were recorded. A step that can't be put in plain words is left out.
+        Words in quotes are the worker's own.
       </p>
     </section>
   );
@@ -235,6 +236,13 @@ function Chapter({ chapter }: { readonly chapter: StoryChapter }) {
             Show {parts.length - shown.length} more
           </Button>
         ) : null}
+        {chapter.changed ? (
+          <p className="flex gap-2 wrap-anywhere">
+            <span aria-hidden>✏️</span>
+            In all, it changed {chapter.changed}.
+          </p>
+        ) : null}
+        {chapter.verdict ? <p>{chapter.verdict}</p> : null}
         {chapter.ended ? <p className="wrap-anywhere">In the end: “{chapter.ended}”</p> : null}
       </div>
     </li>

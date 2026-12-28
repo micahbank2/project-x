@@ -38,8 +38,12 @@ export interface StoryChapter {
   readonly sentBack: string | null;
   readonly minutes: number;
   readonly parts: ReadonlyArray<StoryPart>;
-  /** How a checker or tester ended. A builder's last words are the note on the card. */
+  /** The last words of a checker or tester. A builder's are the note on the card. */
   readonly ended: string | null;
+  /** The files that differ between the start and the end of this turn, however they were changed. */
+  readonly changed: string | null;
+  /** What a checker or tester did with the job. */
+  readonly verdict: string | null;
 }
 
 export interface Story {
@@ -146,6 +150,33 @@ const APP_WORDS = [
 const ownWords = (text: string) =>
   firstLine(APP_WORDS.reduce((rest, pattern) => rest.replace(pattern, ""), text));
 
+/** What Git saw change, which also holds for files that a script wrote. */
+function changedIn(items: ReadonlyArray<LiveItem>): string | null {
+  const points = items.filter((item) => item.type === "checkpoint");
+  const files = points.flatMap((point) => point.files.map(({ path }) => path));
+  if (files.length > 0) return namesOf(files);
+  const count = Math.max(0, ...points.map((point) => point.filesTotal?.count ?? 0));
+  return count === 0 ? null : count === 1 ? "1 file" : `${count} files`;
+}
+
+const VERDICTS: Readonly<Record<string, string>> = {
+  "to verify": "Found nothing wrong and passed it on.",
+  "to do": "Found something wrong and sent it back.",
+  "needs you": "Had a question for you.",
+  blocked: "Couldn't look at it.",
+};
+
+/** The status that a worker gave the job last. */
+function verdictIn(items: ReadonlyArray<LiveItem>): string | null {
+  for (const item of items.toReversed()) {
+    if (item.type !== "dynamic_tool" || !/task_update$/u.test(item.toolName ?? "")) continue;
+    const status = (item.input as { readonly status?: unknown } | null)?.status;
+    if (item.status === "completed" && typeof status === "string")
+      return VERDICTS[status.trim().toLowerCase()] ?? null;
+  }
+  return null;
+}
+
 const minutesOf = (from: number, to: number) => Math.max(1, Math.round((to - from) / 60_000));
 
 /**
@@ -170,7 +201,7 @@ export function tellStory(
     const runIds = [...new Set(items.flatMap((item) => (item.runId === null ? [] : [item.runId])))];
     for (const [index, runId] of runIds.entries()) {
       const mine = items.filter((item) => item.runId === runId);
-      const last = mine.findLastIndex((item) => WORK.has(item.type));
+      const last = mine.findLastIndex((item) => WORK.has(item.type) && wordsFor(item) !== null);
       const parts: Array<{ said: string | null; items: Array<LiveItem> }> = [];
       let ended: string | null = null;
       for (const [at, item] of mine.entries()) {
@@ -187,7 +218,7 @@ export function tellStory(
         .map((part) => ({ said: part.said, did: deedsOf(part.items) }))
         .filter((part) => part.did.length > 0 || part.said !== null);
       const asked = mine.find((item) => item.type === "user_message");
-      if (told.length === 0 && ended === null) continue;
+      if (told.length === 0 && ended === null && changedIn(mine) === null) continue;
       fixed += fixedIn(mine);
       const start = Math.min(
         ...mine.map((item) => millis(item.startedAt)).filter((time) => time > 0),
@@ -205,6 +236,8 @@ export function tellStory(
           minutes: minutesOf(start, end),
           parts: told,
           ended: role === "builder" ? null : ended,
+          changed: changedIn(mine),
+          verdict: role === "builder" ? null : verdictIn(mine),
         },
       });
     }
