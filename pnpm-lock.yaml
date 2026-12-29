@@ -1544,6 +1544,9 @@ importers:
       lucide-react:
         specifier: ^0.564.0
         version: 0.564.0(react@19.3.0)
+      open-bot-avatar:
+        specifier: 0.5.2
+        version: 0.5.2
       parse5:
         specifier: 8.0.1
         version: 8.0.1
@@ -13307,6 +13310,9 @@ packages:
   onnxruntime-node@1.31.1:
     resolution: {integrity: sha512-ijnSghbDHVWaQ2nDPmVccPlCHI8kH1Mx1aJ4a/qzRP16bBcVs4E3EqZQKZCkhWnbqN1tuQWxagimFtDpbPYYQw==}
     os: [win32, darwin, linux]
+
+  open-bot-avatar@0.5.2:
+    resolution: {integrity: sha512-JjSYD9Bd5M6dSKOTr+eD7T3v4Ef9ErxYmTE3UCmSPSLLqsqq4yss3SvYEk8STTq4qEHfJGJYsjg3Dalct6Vphw==}
 
   open-computer-use@1.1.6:
     resolution: {integrity: sha512-5pQI14WrEl9l3E1xl1rZwCx9Ub1f2zj9kbcAiwl+fjgsuI6xGY4NtQNuM45FKjBTL4qALDyaH5pkKL1aqthtlg==}
@@ -26552,6 +26558,8 @@ snapshots:
       adm-zip: 0.6.1
       global-agent: 4.1.8
       onnxruntime-common: 1.31.1
+
+  open-bot-avatar@0.5.2: {}
 
   open-computer-use@1.1.6: {}
 

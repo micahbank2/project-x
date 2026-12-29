@@ -332,6 +332,7 @@ const make = Effect.gen(function* () {
         color: appearance.color,
         accessory: isAccessory(appearance.accessory) ? appearance.accessory : "none",
         ...(isPortrait(appearance.portrait) ? { portrait: appearance.portrait } : {}),
+        ...(appearance.face !== undefined ? { face: appearance.face } : {}),
       },
       memoryMode: memoryModeOf(row),
       threadId: ThreadId.make(row.threadId),
@@ -819,6 +820,7 @@ const make = Effect.gen(function* () {
             // Older clients send only the shape character; keep the choices they cannot see.
             ...(previous?.appearance?.style ? { style: previous.appearance.style } : {}),
             ...(previous?.appearance?.portrait ? { portrait: previous.appearance.portrait } : {}),
+            ...(previous?.appearance?.face ? { face: previous.appearance.face } : {}),
             ...input.appearance,
           };
     // Older clients may still send more projects; a bot works only in its own.

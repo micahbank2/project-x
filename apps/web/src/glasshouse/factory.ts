@@ -1,5 +1,6 @@
 import type { EnvironmentId, ModelSelection, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
+  type FactoryRole,
   factoryRoleOf,
   type FactorySetup,
   type TaskAgent,
@@ -19,6 +20,7 @@ export interface JobCard {
   readonly task: TaskListItem;
   /** Who is on it, or who will be. Null when no worker takes it. */
   readonly worker: string | null;
+  readonly role: FactoryRole | null;
   /** When the worker on it now started. */
   readonly startedAt: string | null;
   /** The chat of the worker on it now. */
@@ -85,6 +87,7 @@ export function boardOf(input: {
       return {
         task,
         worker: worker?.name ?? null,
+        role: worker && factoryRoleOf(worker.id),
         startedAt: run?.startedAt ?? null,
         threadId: run?.threadId ?? null,
         behind: run === undefined && active.some((entry) => entry.agentId === worker?.id),

@@ -119,6 +119,11 @@ export const BotAppearance = Schema.Struct({
     "photographer",
     "bunny",
   ]),
+  /**
+   * Project X: a face drawn in place of the shape. Any name decodes, so an app that does not
+   * know it draws the shape. Null once a person chose the shape; missing when nobody chose.
+   */
+  face: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type BotAppearance = typeof BotAppearance.Type;
 

@@ -5,13 +5,7 @@ import {
   type ModelSelection,
   type VcsStatusResult,
 } from "@t3tools/contracts";
-import {
-  type Bot,
-  defaultBotAppearance,
-  isLeadAgent,
-  LEAD_ROLE,
-  TaskAgentId,
-} from "@t3tools/tasks-contracts/v1";
+import { type Bot, isLeadAgent, LEAD_ROLE, TaskAgentId } from "@t3tools/tasks-contracts/v1";
 import { botsChanged, useBotSectionLists } from "@t3tools/tasks-web/botData";
 import { readTasksWebAccess, readTasksWebClient } from "@t3tools/tasks-web/environment";
 import { useNavigate } from "@tanstack/react-router";
@@ -34,6 +28,7 @@ import { useEnvironmentProviders } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
 import { vcsEnvironment } from "../state/vcs";
 import { buildThreadRouteParams } from "../threadRoutes";
+import { FRIDAY_LOOK, hasDefaultLook } from "./botFaces";
 import { hasEarlierInstructions, LEAD_INSTRUCTIONS } from "./leadInstructions";
 import { isRealProject, projectKey, ProjectPicker } from "./ProjectPicker";
 
@@ -54,13 +49,16 @@ function withoutCopies(
 
 const updating = new Set<string>();
 
-/** Gives leads that nobody edited this version's instructions. */
-function useCurrentInstructions(lists: ReturnType<typeof useBotSectionLists>) {
+/** Gives leads this version's instructions and Friday's face, each only where nobody chose their own. */
+function useCurrentLeads(lists: ReturnType<typeof useBotSectionLists>) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves to the computer the lead lives on, once per lead
   useEffect(() => {
     for (const { environmentId, bots } of lists)
-      for (const { agent, projectId, allowedProjectIds } of bots) {
-        if (!hasEarlierInstructions(agent.config.instructions) || updating.has(agent.id)) continue;
+      for (const bot of bots) {
+        const { agent, projectId, allowedProjectIds } = bot;
+        const reworded = hasEarlierInstructions(agent.config.instructions);
+        const newLook = isLead(bot) && hasDefaultLook(bot);
+        if (!(reworded || newLook) || updating.has(agent.id)) continue;
         if (!readTasksWebAccess(environmentId).canMutateAgents) continue;
         updating.add(agent.id);
         readTasksWebClient(environmentId)
@@ -69,7 +67,8 @@ function useCurrentInstructions(lists: ReturnType<typeof useBotSectionLists>) {
             projectId,
             allowedProjectIds,
             name: agent.name,
-            config: { ...agent.config, instructions: LEAD_INSTRUCTIONS },
+            config: reworded ? { ...agent.config, instructions: LEAD_INSTRUCTIONS } : agent.config,
+            ...(newLook ? { appearance: FRIDAY_LOOK } : {}),
           })
           .then(botsChanged, () => updating.delete(agent.id));
       }
@@ -87,8 +86,8 @@ export async function createLead(
     id,
     projectId: project.id,
     allowedProjectIds: [project.id],
-    name: `${project.title} lead`,
-    appearance: defaultBotAppearance(id),
+    name: `Friday · ${project.title}`,
+    appearance: FRIDAY_LOOK,
     config: {
       role: LEAD_ROLE,
       instructions: LEAD_INSTRUCTIONS,
@@ -107,7 +106,7 @@ export async function createLead(
 export function SetUpLead() {
   const projects = useProjects();
   const lists = useBotSectionLists([...new Set(projects.map((project) => project.environmentId))]);
-  useCurrentInstructions(lists);
+  useCurrentLeads(lists);
   const [open, setOpen] = useState(false);
   // A computer whose bots did not load may have a lead already, so it offers none.
   const without = projects.filter((project) => {

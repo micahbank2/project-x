@@ -18,6 +18,7 @@ import {
   resolveDefaultProviderModelSelection,
 } from "../providerInstances";
 import { useEnvironmentProviders } from "../state/environments";
+import { FRIDAY_LOOK, WORKER_LOOKS } from "./botFaces";
 import { suggestedSetup } from "./factory";
 import { FactoryFrame } from "./FactoryFrame";
 import { PanelEdge, usePanelWidth } from "./PanelEdge";
@@ -30,24 +31,24 @@ const LIST_OF = { checker: "check", tester: "test" } as const;
 
 const ROLES: Readonly<Record<Role, { name: string; what: string; look: BotAppearance }>> = {
   planner: {
-    name: "Lead",
+    name: "Friday",
     what: "Writes the steps in plain words and asks you before anyone builds.",
-    look: { shape: "cloud", color: "orange", accessory: "none" },
+    look: FRIDAY_LOOK,
   },
   builder: {
     name: "Builder",
     what: "Makes the change, in a copy of your app.",
-    look: { shape: "squircle", color: "blue", accessory: "none" },
+    look: WORKER_LOOKS.builder,
   },
   checker: {
     name: "Checker",
     what: "Reads what the builder made, looks for mistakes, and sends it back when it finds one.",
-    look: { shape: "triangle", color: "coral", accessory: "none" },
+    look: WORKER_LOOKS.checker,
   },
   tester: {
     name: "Tester",
     what: "Opens the result and uses it like a person would, on a computer and on a phone.",
-    look: { shape: "drop", color: "teal", accessory: "none" },
+    look: WORKER_LOOKS.tester,
   },
 };
 

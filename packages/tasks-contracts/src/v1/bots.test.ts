@@ -33,3 +33,10 @@ test("appearance decodes with or without a style, but not an unknown one", () =>
   });
   assert.throws(() => decodeAppearance({ ...character, style: "unknown" }));
 });
+
+test("appearance decodes without a face, and with one this app does not know", () => {
+  const character = { shape: "capsule", color: "blue", accessory: "none" } as const;
+  assert.deepStrictEqual(decodeAppearance(character), character);
+  for (const face of ["chat", "from-a-newer-app", null])
+    assert.deepStrictEqual(decodeAppearance({ ...character, face }), { ...character, face });
+});

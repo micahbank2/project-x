@@ -92,6 +92,8 @@ import {
   ConfigurableBotCharacter,
   botAppearanceCatalog,
 } from "../../../../apps/web/src/components/bot-character-configurable/ConfigurableBotCharacter.tsx";
+import { BotFace, BotFacePicker } from "../../../../apps/web/src/glasshouse/BotFace.tsx";
+import { botFaceOf } from "../../../../apps/web/src/glasshouse/botFaces.ts";
 import { useExperimentalFeatureRpcPermission } from "../../../../apps/web/src/extensionApi.ts";
 import { formatRelativeTimeLabel } from "../../../../apps/web/src/timestampFormat.ts";
 import { ensureLocalApi } from "../../../../apps/web/src/localApi.ts";
@@ -506,7 +508,7 @@ function BotForm({
                     className="absolute top-3 right-3"
                     aria-label={gt`Randomize appearance`}
                     disabled={!editable}
-                    onClick={() => setAppearance(randomBotAppearance())}
+                    onClick={() => setAppearance({ ...randomBotAppearance(), face: null })}
                   >
                     <DicesIcon />
                   </Button>
@@ -528,11 +530,18 @@ function BotForm({
               />
             </div>
           </div>
-          <AppearancePicker
+          <BotFacePicker
             appearance={appearance}
             disabled={!editable}
             onAppearanceChange={setAppearance}
           />
+          {botFaceOf(appearance) ? null : (
+            <AppearancePicker
+              appearance={appearance}
+              disabled={!editable}
+              onAppearanceChange={setAppearance}
+            />
+          )}
         </SettingsSection>
 
         <SettingsSection title={gt`Instructions`} hideTitle>
@@ -833,9 +842,14 @@ function CharacterPreview({
   readonly appearance: BotAppearance;
   readonly state: BotCharacterState;
 }) {
+  const face = botFaceOf(appearance);
   return (
     <span className="flex size-30 shrink-0 items-center justify-center">
-      <ConfigurableBotCharacter appearance={appearance} state={state} size={120} decorative />
+      {face ? (
+        <BotFace face={face} state={state} size={120} />
+      ) : (
+        <ConfigurableBotCharacter appearance={appearance} state={state} size={120} decorative />
+      )}
     </span>
   );
 }

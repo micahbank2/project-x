@@ -1,7 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { ThreadId } from "@t3tools/contracts";
-import type { Bot } from "@t3tools/tasks-contracts/v1";
+import type { Bot, FactoryRole } from "@t3tools/tasks-contracts/v1";
 import { BotAvatar, useBotSectionLists, useBotStatus } from "@t3tools/tasks-web/botData";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { CheckIcon, MaximizeIcon, PauseIcon, PlayIcon } from "lucide-react";
@@ -15,6 +15,7 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 import { cn } from "../lib/utils";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
+import { WORKER_LOOKS } from "./botFaces";
 import { boardOf, doneToday, type JobCard } from "./factory";
 import { ChangesView } from "./ChangesView";
 import { decisionsOf, whyHere, type Decision } from "./inbox";
@@ -291,6 +292,7 @@ function ProjectFactory(props: {
                 key={card.task.id}
                 title={card.task.title}
                 line={queuedLine(card, paused)}
+                role={card.role}
                 open={card.task.id === opened}
                 onOpen={() => toggle(card.task.id)}
               />
@@ -302,6 +304,7 @@ function ProjectFactory(props: {
                 key={card.task.id}
                 title={card.task.title}
                 line={busyLine(card, now)}
+                role={card.role}
                 busy={card.startedAt !== null}
                 live={liveOf(card)}
                 open={card.task.id === opened}
@@ -315,6 +318,7 @@ function ProjectFactory(props: {
                 key={card.task.id}
                 title={card.task.title}
                 line={checkingLine(card, now, paused)}
+                role={card.role}
                 busy={card.startedAt !== null}
                 live={liveOf(card)}
                 open={card.task.id === opened}
@@ -423,6 +427,7 @@ function Column(props: {
 function Tile(props: {
   readonly title: string;
   readonly line: string;
+  readonly role?: FactoryRole | null;
   readonly waiting?: boolean;
   readonly busy?: boolean;
   readonly live?: ReactNode;
@@ -447,11 +452,21 @@ function Tile(props: {
         <span className="line-clamp-2 font-medium wrap-anywhere">{props.title}</span>
         <span
           className={cn(
-            "mt-1 block text-xs wrap-anywhere",
+            "mt-1 flex items-center gap-1.5 text-xs wrap-anywhere",
             props.waiting ? "text-warning-foreground" : "text-muted-foreground",
+            // The face sits under the title's emoji, so its words line up with the title.
+            props.role && "-ms-7.5",
           )}
         >
-          {props.line}
+          {props.role ? (
+            <BotAvatar
+              id={props.role}
+              appearance={WORKER_LOOKS[props.role]}
+              state="idle"
+              size={20}
+            />
+          ) : null}
+          <span className="min-w-0">{props.line}</span>
         </span>
         {props.live ? <span className="mt-1 block">{props.live}</span> : null}
       </span>

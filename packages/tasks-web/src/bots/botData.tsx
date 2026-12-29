@@ -16,6 +16,8 @@ import { appAtomRegistry } from "../../../../apps/web/src/rpc/atomRegistry.ts";
 import { resolveThreadLastVisitedAt } from "../../../../apps/web/src/components/Sidebar.logic.ts";
 import { useUiStateStore } from "../../../../apps/web/src/uiStateStore.ts";
 import { ConfigurableBotCharacter } from "../../../../apps/web/src/components/bot-character-configurable/ConfigurableBotCharacter.tsx";
+import { BotFace } from "../../../../apps/web/src/glasshouse/BotFace.tsx";
+import { botFaceOf } from "../../../../apps/web/src/glasshouse/botFaces.ts";
 import { holdClientNotice } from "../../../../apps/web/src/sidebarNotifications/clientNotices.ts";
 import { allSidebarThreadsClaimKey } from "../../../../apps/web/src/product/sidebarThreadClaims.ts";
 import { writeLocalStorageValue } from "../../../../apps/web/src/hooks/useLocalStorage.ts";
@@ -306,6 +308,8 @@ export function BotAvatar({
   readonly state: BotCharacterState;
   readonly size: number;
 }) {
+  const face = botFaceOf(appearance);
+  if (face) return <BotFace face={face} state={state} size={Math.round(size * 1.2)} />;
   return (
     <ConfigurableBotCharacter
       appearance={appearance ?? defaultBotAppearance(id)}

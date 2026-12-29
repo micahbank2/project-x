@@ -3060,6 +3060,22 @@ it.live(
           (yield* bots.list).find((bot) => bot.agent.id === input.id)?.appearance,
           appearance,
         );
+        // A face stays when a client that cannot see it saves the shape, until it is taken off.
+        for (const face of ["hammer", "from-a-newer-app"]) {
+          yield* writer[BOTS_RPC_METHODS.save]({ ...input, appearance: { ...appearance, face } });
+          yield* writer[BOTS_RPC_METHODS.save]({ ...input, appearance });
+          assert.deepStrictEqual(
+            (yield* bots.list).find((bot) => bot.agent.id === input.id)?.appearance,
+            { ...appearance, face },
+          );
+        }
+        assert.deepStrictEqual(
+          (yield* writer[BOTS_RPC_METHODS.save]({
+            ...input,
+            appearance: { ...appearance, face: null },
+          })).appearance,
+          { ...appearance, face: null },
+        );
       }).pipe(Effect.scoped),
     ),
 );
