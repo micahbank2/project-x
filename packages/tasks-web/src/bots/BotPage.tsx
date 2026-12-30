@@ -101,6 +101,7 @@ import { botFaceOf } from "../../../../apps/web/src/glasshouse/botFaces.ts";
 import {
   botStarters,
   BUILT_IN_LOOKS,
+  PLAIN_LOOK,
   startWith,
 } from "../../../../apps/web/src/glasshouse/botStarters.ts";
 import { useExperimentalFeatureRpcPermission } from "../../../../apps/web/src/extensionApi.ts";
@@ -244,7 +245,7 @@ function BotForm({
     if (name === savedName) setName(bot.agent.name);
   }
   const [appearance, setAppearance] = useState<BotAppearance>(() =>
-    bot ? (bot.appearance ?? defaultBotAppearance(id)) : botStarters[0].look,
+    bot ? (bot.appearance ?? defaultBotAppearance(id)) : isNew ? botStarters[0].look : PLAIN_LOOK,
   );
   const [instructions, setInstructions] = useState(
     bot?.agent.config.instructions ??

@@ -2909,7 +2909,10 @@ it.live(
           },
         };
         const first = yield* writer[BOTS_RPC_METHODS.save](input);
-        assert.deepStrictEqual(first.appearance, defaultBotAppearance(input.id));
+        assert.deepStrictEqual(first.appearance, {
+          ...defaultBotAppearance(input.id),
+          face: "sprout",
+        });
         yield* bots.remember(
           {
             agentId: first.agent.id,
@@ -2921,12 +2924,11 @@ it.live(
           "user",
         );
         const appearance = { shape: "star", color: "navy", accessory: "wizard" } as const;
+        // The face it started with stays, because this client did not send one.
+        const kept = { ...appearance, face: "sprout" };
         const saved = yield* writer[BOTS_RPC_METHODS.save]({ ...input, appearance });
-        assert.deepStrictEqual(saved.appearance, appearance);
-        assert.deepStrictEqual(
-          (yield* reader[BOTS_RPC_METHODS.list]({}))[0]?.appearance,
-          appearance,
-        );
+        assert.deepStrictEqual(saved.appearance, kept);
+        assert.deepStrictEqual((yield* reader[BOTS_RPC_METHODS.list]({}))[0]?.appearance, kept);
         assert.equal(saved.threadId, first.threadId);
         assert.deepStrictEqual(saved.agent.config, first.agent.config);
         assert.deepStrictEqual(
@@ -2949,7 +2951,7 @@ it.live(
             .pipe(Effect.result);
           assert.equal(rejected._tag, "Failure");
         }
-        assert.deepStrictEqual((yield* bots.list)[0]?.appearance, appearance);
+        assert.deepStrictEqual((yield* bots.list)[0]?.appearance, kept);
         const moved = yield* writer[BOTS_RPC_METHODS.save]({
           ...input,
           projectId: otherProject,
@@ -2958,11 +2960,7 @@ it.live(
             modelSelection: { ...agentModel, model: "appearance-new-model" },
           },
         });
-        assert.deepStrictEqual(
-          moved.appearance,
-          appearance,
-          "old client omission preserves choice",
-        );
+        assert.deepStrictEqual(moved.appearance, kept, "old client omission preserves choice");
         assert.equal(moved.agent.config.runtimeMode, "approval-required");
         assert.equal(moved.threadId, first.threadId);
         assert.equal(
@@ -2976,7 +2974,7 @@ it.live(
           appearance: { ...appearance, accessory: "bunny" },
         });
         assert.deepStrictEqual(second.appearance, { ...appearance, accessory: "bunny" });
-        assert.deepStrictEqual((yield* bots.forThread(first.threadId))?.appearance, appearance);
+        assert.deepStrictEqual((yield* bots.forThread(first.threadId))?.appearance, kept);
         const original = yield* writer[BOTS_RPC_METHODS.save]({ ...input, appearance: null });
         assert.equal(original.appearance, null);
         assert.equal((yield* writer[BOTS_RPC_METHODS.save](input)).appearance, null);

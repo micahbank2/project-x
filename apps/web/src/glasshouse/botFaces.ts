@@ -118,6 +118,71 @@ export const botFaces: ReadonlyArray<BotFaceLook> = [
       eyes: { x: 50, y: 47, spacing: 17, scale: 1.15 },
     },
   },
+  {
+    name: "Writer",
+    color: "#f06fa8",
+    definition: {
+      version: 1,
+      id: "pencil",
+      name: "Pencil",
+      body: {
+        path: "M66 11A7 7 0 0 1 76 11L89 24A7 7 0 0 1 89 34L82 41L59 18ZM62 15L85 38L40 83L14 90A3.4 3.4 0 0 1 10 86L17 60Z",
+      },
+      eyes: { x: 51, y: 46, spacing: 15, scale: 1.05 },
+    },
+  },
+  {
+    name: "Designer",
+    color: "#16b5b0",
+    definition: {
+      version: 1,
+      id: "palette",
+      name: "Palette",
+      body: {
+        path: "M50 13C74 13 92 28 92 48C92 61 83 66 73 64C64 62 60 68 63 75C67 83 60 88 50 88C26 88 8 71 8 50C8 29 26 13 50 13ZM22 53A5.5 5.5 0 1 0 22 64A5.5 5.5 0 1 0 22 53ZM37 67A5.5 5.5 0 1 0 37 78A5.5 5.5 0 1 0 37 67Z",
+      },
+      eyes: { x: 50, y: 39, spacing: 18, scale: 1.2 },
+    },
+  },
+  {
+    name: "Explainer",
+    color: "#a9713f",
+    definition: {
+      version: 1,
+      id: "book",
+      name: "Book",
+      body: {
+        path: "M50 26C58 18 74 16 88 18A4 4 0 0 1 92 22V72A4 4 0 0 1 88 76C74 74 58 77 50 84C42 77 26 74 12 76A4 4 0 0 1 8 72V22A4 4 0 0 1 12 18C26 16 42 18 50 26Z",
+      },
+      eyes: { x: 50, y: 48, spacing: 22, scale: 1.2 },
+    },
+  },
+  {
+    name: "Cleaner",
+    color: "#6cc4f5",
+    definition: {
+      version: 1,
+      id: "watering-can",
+      name: "Watering can",
+      body: {
+        path: "M32 38H62C68 38 71 41 72 47L74 76C74.5 82 70 86 64 86H30C24 86 19.5 82 20 76L22 47C23 41 26 38 32 38ZM23 63C14 63 8.5 57 8.5 48C8.5 37 13 30.5 19 30.5C25 30.5 28.5 34 30 39.5L26 52ZM23.5 42C22 38 20 36 17.5 36C15 36 14 41 14 48C14 54 16 57.5 22 58L23.5 47ZM69 66C75 61 78 55 80 46.5L88 49.5C85 62 80 73 72 81ZM78.7 43A7 4.5 25 0 1 91.3 49A7 4.5 25 0 1 78.7 43Z",
+      },
+      eyes: { x: 47, y: 61, spacing: 16, scale: 1.15 },
+    },
+  },
+  {
+    name: "Sprout",
+    color: "#d9b98c",
+    definition: {
+      version: 1,
+      id: "sprout",
+      name: "Sprout",
+      body: {
+        path: "M49.5 19H50.5A3 3 0 0 1 53.5 22V46H46.5V22A3 3 0 0 1 49.5 19ZM49 38C36 41 22.5 36 17.6 23.4A1.4 1.4 0 0 1 18.4 21.6C29 17.5 41.5 21.5 49 34ZM51 30C57 14.5 72 8.5 82.6 11.8A1.4 1.4 0 0 1 83.5 13.4C80.5 27.5 66 35.5 51 34ZM24 44H76A4 4 0 0 1 80 48V54A4 4 0 0 1 76 58H24A4 4 0 0 1 20 54V48A4 4 0 0 1 24 44ZM24 56H76L71 84C70.4 87.5 68 90 64.5 90H35.5C32 90 29.6 87.5 29 84Z",
+      },
+      eyes: { x: 50, y: 71, spacing: 16, scale: 1.05 },
+    },
+  },
 ];
 
 /** Undefined for a bot without a face, and for a face that only a newer app knows. */

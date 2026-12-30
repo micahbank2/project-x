@@ -815,7 +815,8 @@ const make = Effect.gen(function* () {
       input.appearance === undefined
         ? existing
           ? undefined
-          : defaultBotAppearance(input.id)
+          : // Project X: a bot that an agent makes gets the plain face (`PLAIN_LOOK` in the web app).
+            { ...defaultBotAppearance(input.id), face: "sprout" }
         : input.appearance && {
             // Older clients send only the shape character; keep the choices they cannot see.
             ...(previous?.appearance?.style ? { style: previous.appearance.style } : {}),

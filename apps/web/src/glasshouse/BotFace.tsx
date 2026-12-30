@@ -145,13 +145,17 @@ export function BotStarterPicker(props: {
       title="Start with"
       description="Fills in the name and the instructions. You can change both."
     >
-      <div role="group" aria-label="Start with" className="grid gap-2 pt-3 pb-2 sm:grid-cols-2">
-        {botStarters.map((starter) => {
+      <div
+        role="group"
+        aria-label="Start with"
+        className="grid gap-2 pt-3 pb-2 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {botStarters.map((starter: BotStarter) => {
           const face = botFaceOf(starter.look);
           const picked = props.appearance.face === starter.look.face;
           return (
             <button
-              key={starter.name}
+              key={starter.look.face}
               type="button"
               aria-pressed={picked}
               disabled={props.disabled}
@@ -164,7 +168,7 @@ export function BotStarterPicker(props: {
             >
               {face ? <BotFace face={face} state="idle" size={36} /> : null}
               <span className="min-w-0">
-                <span className="block text-sm font-medium">{starter.name}</span>
+                <span className="block text-sm font-medium">{starter.title ?? starter.name}</span>
                 <span className="block text-xs text-muted-foreground">{starter.summary}</span>
               </span>
             </button>
