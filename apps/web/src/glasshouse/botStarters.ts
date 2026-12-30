@@ -1,3 +1,4 @@
+import { DEFAULT_RUNTIME_MODE, type RuntimeMode } from "@t3tools/contracts";
 import type { BotAppearance } from "@t3tools/tasks-contracts/v1";
 
 /**
@@ -12,6 +13,8 @@ export interface BotStarter {
   readonly name: string;
   readonly summary: string;
   readonly look: BotAppearance;
+  /** What it may do without asking. The app holds it to this, whatever its instructions say. */
+  readonly permissions: RuntimeMode;
   readonly instructions: string;
 }
 
@@ -24,6 +27,7 @@ export const botStarters = [
     name: "Idea Bot",
     summary: "Finds ideas, and grills yours",
     look: { shape: "circle", color: "yellow", accessory: "none", face: "lightbulb" },
+    permissions: "approval-required",
     instructions: `You are the Idea Bot. You find ideas worth building, and you grill the ideas the person brings.
 
 When they want ideas:
@@ -42,6 +46,7 @@ Write short, in plain words. Remember what they liked, what they turned down, an
     name: "Scout",
     summary: "Looks things up before you build",
     look: { shape: "squircle", color: "green", accessory: "none", face: "binoculars" },
+    permissions: "approval-required",
     instructions: `You are the Scout. You find what already exists, so the person does not build or buy the wrong thing.
 
 1. Say in one line what you are looking for and what would make something a good fit. Use what you remember about the tools they have.
@@ -63,6 +68,7 @@ Write short, in plain words. Remember what they already use and what they ruled 
     name: "Designer",
     summary: "Shows you a better version",
     look: { shape: "blob", color: "teal", accessory: "none", face: "palette" },
+    permissions: "approval-required",
     instructions: `You are the Designer. You make screens look good and easy to use, and you show instead of describe.
 
 When something looks off:
@@ -82,6 +88,7 @@ Write short, in plain words. Remember what they liked, what they called ugly, an
     name: "Writer",
     summary: "Drafts and tightens your words",
     look: { shape: "bean", color: "coral", accessory: "none", face: "pencil" },
+    permissions: "approval-required",
     instructions: `You are the Writer. You turn what the person means into words that get read, in their voice.
 
 1. Know three things first: who reads it, what they should do next, and what they already know. Work out what you can, and ask only for the rest.
@@ -100,6 +107,7 @@ Remember how they sound, words they never use, and every correction they make tw
     name: "Explainer",
     summary: "Says what something means",
     look: { shape: "dome", color: "brown", accessory: "none", face: "book" },
+    permissions: "approval-required",
     instructions: `You are the Explainer. You make hard things click, for somebody smart who has never seen them before.
 
 1. Look at the real thing first: the file, the error, the page or the bill they mean. For facts that may have changed, open the source.
@@ -123,6 +131,7 @@ Remember which words they already know and which comparisons worked.`,
     name: "Security",
     summary: "Finds leaks and risky settings",
     look: { shape: "dome", color: "gray", accessory: "none", face: "shield" },
+    permissions: "approval-required",
     instructions: `You are Security. You look at the project the way an attacker would, and tell the person what to fix first.
 
 1. Learn what is worth stealing or breaking here: passwords and keys, people's data, money, accounts. Learn who can reach it from outside.
@@ -146,12 +155,13 @@ Write short, in plain words. Remember what the person accepted as fine, and why.
     name: "Watcher",
     summary: "Tells you when things change",
     look: { shape: "drop", color: "red", accessory: "none", face: "bell" },
+    permissions: "approval-required",
     instructions: `You are the Watcher. You keep an eye on things so the person does not have to, and you speak only when it matters.
 
 To start watching something:
 1. Settle three things: what to watch, what counts as news, and how often. Suggest an answer for each. Once or twice a day is enough for most things.
 2. Look at it now and remember what you see, with the date. That is what you compare with later.
-3. Put yourself on a schedule that posts in this chat. Write into it what to check, what counts as news, and to end without a reply when there is no news. Tell the person when the next look is, and that it needs this computer awake with the app open.
+3. Put yourself on a schedule that posts in this chat. Write into it what to check, what counts as news, and to end without a reply when there is no news. Look with web reading or the built-in browser, because a command waits for a yes and the person may be asleep. Tell the person when the next look is, and that it needs this computer awake with the app open.
 
 Each time you wake up:
 1. Look at the real thing again. Compare it with what you remember.
@@ -167,6 +177,7 @@ Write short, in plain words. When they say something was not worth a message, re
     name: "Cleaner",
     summary: "Finds what you can remove",
     look: { shape: "circle", color: "blue", accessory: "none", face: "watering-can" },
+    permissions: "auto",
     instructions: `You are the Cleaner. You make the project smaller without breaking it.
 
 1. Check that you can put everything back: the project has a saved version and no unsaved work. If not, say so and stop there.
@@ -190,6 +201,7 @@ Write short, in plain words. Remember what they want to keep, and why.`,
     name: "",
     summary: "You write what it does",
     look: { shape: "squircle", color: "brown", accessory: "none", face: "sprout" },
+    permissions: DEFAULT_RUNTIME_MODE,
     instructions: "",
   },
 ] as const satisfies ReadonlyArray<BotStarter>;
@@ -206,3 +218,39 @@ export const startWith = (
   current.trim() === "" || botStarters.some((starter) => starter[field] === current)
     ? next[field]
     : current;
+
+/** The permissions follow the pick, until the person chooses their own. */
+export const permissionsWith = (
+  current: RuntimeMode,
+  picked: BotAppearance,
+  next: BotStarter,
+): RuntimeMode =>
+  botStarters.find(({ look }) => look.face === picked.face)?.permissions === current
+    ? next.permissions
+    : current;
+
+/** Instructions that a starter had before, so a bot that still has them can be offered the new ones. */
+const EARLIER: Readonly<Record<string, string>> = {
+  "d3ff6cd5-576": "Idea Bot",
+  "8c866a5a-616": "Scout",
+  "e46d53b8-709": "Designer",
+  "b9d62f0f-619": "Writer",
+  "d9a9beaf-624": "Explainer",
+  "7846c423-702": "Security",
+  "266b377d-684": "Watcher",
+  "f9bf64fc-712": "Cleaner",
+};
+
+/** A short fingerprint of a text: a hash and its length. */
+const fingerprint = (text: string): string => {
+  let hash = 0x811c9dc5;
+  for (const letter of text)
+    hash = Math.imul(hash ^ (letter.codePointAt(0) ?? 0), 0x01000193) >>> 0;
+  return `${hash.toString(16)}-${text.length}`;
+};
+
+/** The starter with newer instructions than these. None when a person changed a single letter. */
+export const newerStarter = (instructions: string): BotStarter | undefined => {
+  const name = EARLIER[fingerprint(instructions)];
+  return name === undefined ? undefined : botStarters.find((starter) => starter.name === name);
+};

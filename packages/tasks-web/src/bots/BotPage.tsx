@@ -96,12 +96,14 @@ import {
   BotFace,
   BotFacePicker,
   BotStarterPicker,
+  BotUpdate,
 } from "../../../../apps/web/src/glasshouse/BotFace.tsx";
 import { botFaceOf } from "../../../../apps/web/src/glasshouse/botFaces.ts";
 import {
   botStarters,
   BUILT_IN_LOOKS,
   PLAIN_LOOK,
+  permissionsWith,
   startWith,
 } from "../../../../apps/web/src/glasshouse/botStarters.ts";
 import { useExperimentalFeatureRpcPermission } from "../../../../apps/web/src/extensionApi.ts";
@@ -286,7 +288,9 @@ function BotForm({
   }
   // A chat turned into a bot keeps its permissions; a new bot gets a new thread's.
   const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(
-    bot?.agent.config.runtimeMode ?? source?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+    bot?.agent.config.runtimeMode ??
+      source?.runtimeMode ??
+      (isNew ? botStarters[0].permissions : DEFAULT_RUNTIME_MODE),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -552,6 +556,7 @@ function BotForm({
               appearance={appearance}
               disabled={!editable}
               onStart={(starter) => {
+                setRuntimeMode(permissionsWith(runtimeMode, appearance, starter));
                 setAppearance(starter.look);
                 setName(startWith("name", name, starter));
                 setInstructions(startWith("instructions", instructions, starter));
@@ -574,6 +579,16 @@ function BotForm({
         </SettingsSection>
 
         <SettingsSection title={gt`Instructions`} hideTitle>
+          {bot ? (
+            <BotUpdate
+              instructions={bot.agent.config.instructions}
+              disabled={!editable}
+              onUpdate={(starter) => {
+                setInstructions(starter.instructions);
+                setRuntimeMode(starter.permissions);
+              }}
+            />
+          ) : null}
           <SettingsRow title={gt`Instructions`}>
             <div className="pt-1 pb-2 text-sm text-foreground [&_textarea]:resize-none [&_textarea]:px-0">
               <Textarea

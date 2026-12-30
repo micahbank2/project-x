@@ -12,10 +12,11 @@ import {
 } from "../components/bot-character-configurable/BotStatusProps";
 import type { BotCharacterState } from "../components/bot-character-configurable/catalog";
 import { SettingsRow } from "../components/settings/settingsLayout";
+import { Button } from "../components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { cn } from "../lib/utils";
 import { type BotFaceLook, botFaceOf, botFaces } from "./botFaces";
-import { type BotStarter, botStarters } from "./botStarters";
+import { type BotStarter, botStarters, newerStarter } from "./botStarters";
 
 const CHOICE =
   "border border-transparent outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
@@ -143,7 +144,7 @@ export function BotStarterPicker(props: {
   return (
     <SettingsRow
       title="Start with"
-      description="Fills in the name and the instructions. You can change both."
+      description="Fills in the name, the instructions and the permissions. You can change them all."
     >
       <div
         role="group"
@@ -176,5 +177,35 @@ export function BotStarterPicker(props: {
         })}
       </div>
     </SettingsRow>
+  );
+}
+
+/** Offers a saved bot the newer instructions, only while nobody changed the old ones. */
+export function BotUpdate(props: {
+  readonly instructions: string;
+  readonly disabled: boolean;
+  readonly onUpdate: (starter: BotStarter) => void;
+}) {
+  const starter = newerStarter(props.instructions);
+  if (starter === undefined) return null;
+  return (
+    <SettingsRow
+      title={`${starter.name} has better instructions now`}
+      description={
+        starter.permissions === "approval-required"
+          ? "This bot still has the old ones. The new ones also make it ask before it changes a file."
+          : "This bot still has the old ones."
+      }
+      control={
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={props.disabled}
+          onClick={() => props.onUpdate(starter)}
+        >
+          Use the new ones
+        </Button>
+      }
+    />
   );
 }

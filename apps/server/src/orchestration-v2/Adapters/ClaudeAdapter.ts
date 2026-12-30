@@ -3124,6 +3124,18 @@ export const CLAUDE_T3_MCP_TOOL_TIMEOUT_MS = 65 * 60 * 1_000;
 // allowedTools pre-approves calls; tools controls availability. Pre-approve T3 tools for headless modes,
 // limited to annotated read-only tools in read-only sandboxes.
 
+/**
+ * Project X: a bot's own chat that asks before changes may still read the web, so an overnight
+ * look does not wait for a yes. `BotService` names the chats it makes `bot-chat:`.
+ */
+export const readsWebWithoutAsking = (
+  threadId: string,
+  runtimeMode: ProviderAdapter.ProviderAdapterRuntimePolicy["runtimeMode"],
+): ReadonlyArray<string> =>
+  runtimeMode === "approval-required" && threadId.startsWith("bot-chat:")
+    ? ["WebSearch", "WebFetch"]
+    : [];
+
 export function claudeMcpQueryOverrides(input: {
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly readOnlySandbox: boolean;
@@ -15585,13 +15597,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 };
               }),
             );
+          const allowedTools = [
+            ...(queryPolicy.allowedTools ?? []),
+            ...readsWebWithoutAsking(turnInput.threadId, turnInput.runtimePolicy.runtimeMode),
+          ];
           const mcpOverrides = claudeMcpQueryOverrides({
             mcpSession,
             readOnlySandbox:
               sandboxPolicyKindForClaudeRuntimePolicy(turnInput.runtimePolicy) === "readOnly",
-            ...(queryPolicy.allowedTools === undefined
-              ? {}
-              : { allowedTools: queryPolicy.allowedTools }),
+            ...(allowedTools.length === 0 ? {} : { allowedTools }),
           });
           const openedQueryPolicyKey = claudeEffectiveQueryPolicyKey(
             queryPolicy,

@@ -49,7 +49,9 @@ Hover the bot's row and click its settings button to open its page. There you ch
 - **Name** and **Appearance**: shape, color and accessories.
 - **Instructions**: what the bot does and how.
 - **Model**: the agent and model it uses.
-- **Permissions**: for the bot's chat and its background tasks.
+- **Permissions**: for the bot's chat and its background tasks. Most ready-made bots start as
+  **Supervised**: they ask before a command or a file change. A Claude bot reads the web in its own
+  chat without asking.
 - **Project**: where the bot works. Its chat moves with it, and its memory stays the same.
 
 Changes save automatically and apply from the bot's next turn. Its access to files follows the

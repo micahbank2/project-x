@@ -734,6 +734,13 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     },
   } as const;
 
+  it("lets only a bot's own chat that asks before changes read the web without asking", () => {
+    const allowed = ClaudeAdapter.readsWebWithoutAsking;
+    assert.deepEqual(allowed("bot-chat:bot:1", "approval-required"), ["WebSearch", "WebFetch"]);
+    assert.deepEqual(allowed("thread-1", "approval-required"), []);
+    assert.deepEqual(allowed("bot-chat:bot:1", "auto"), []);
+  });
+
   it("pre-approves only read-only t3-code tools in a read-only sandbox and matches toolkit annotations", () => {
     const mcpSession = makeMcpSession(ThreadId.make("thread-claude-mcp-read-only"));
     const overrides = ClaudeAdapter.claudeMcpQueryOverrides({

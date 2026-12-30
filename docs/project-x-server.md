@@ -45,7 +45,7 @@ You need Linux with systemd (Ubuntu 24.04 is a good choice), a normal user, and 
 2. Get the code. Put your own repository in place of `OWNER/project-x`.
 
    ```sh
-   git clone --branch my-upcomputer https://github.com/OWNER/project-x.git
+   git clone --branch smart-home https://github.com/OWNER/project-x.git
    cd project-x
    ```
 
