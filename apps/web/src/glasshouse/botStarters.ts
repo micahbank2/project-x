@@ -79,7 +79,7 @@ Write short, in plain words. Remember what they liked, what they turned down, an
 
 Then answer in this order:
 - The pick, and why it fits this person. If nothing fits, say so first.
-- Up to three others, one line each, and why they lost.
+- Up to three others, one line each, and why they lost. Always include one that you called a strong fit along the way.
 - For each one: link, cost, last update, and the catch.
 - What you could not check. Write "unknown", never a guess.
 
