@@ -67,6 +67,13 @@ jobs:
         run: |
           if sudo -u projectx sudo -n true; then exit 1; fi
           sudo -iu projectx .local/bin/claude --version
+      - name: Phone access is there, off, and out of the AI's reach
+        run: |
+          tailscale version
+          test "$(stat -c '%U %a' /usr/local/sbin/project-x-phone)" = "root 755"
+          test "$(sudo tailscale status --json | jq -r .BackendState)" = "NeedsLogin"
+          if sudo -u projectx tailscale set --hostname=changed; then exit 1; fi
+          if sudo -u projectx tailscale funnel --bg 47830; then exit 1; fi
       - name: It comes back after a crash
         run: |
           sudo systemctl --user --machine=projectx@ kill --signal=KILL project-x.service

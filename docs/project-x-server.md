@@ -48,8 +48,9 @@ Oracle gives away one computer that is big enough: 2 cores and 12 GB of memory (
 4. Under the advanced options, find **cloud-init script**, and paste all of
    [`scripts/project-x-cloud.sh`](../scripts/project-x-cloud.sh).
 5. Choose **Create**. If it says **Out of capacity**, try again later.
-6. Wait about 15 minutes. Sign in as `projectx`, run `claude`, and sign in to Claude once.
-7. Go on with [Open it from your Mac](#open-it-from-your-mac). `YOU` is `projectx`.
+6. Wait about 15 minutes. Then sign in to it as `ubuntu`, with the key from step 3.
+7. Run `sudo -iu projectx claude`, and sign in to Claude once.
+8. Run `sudo project-x-phone`, and follow [Open it from your phone](#open-it-from-your-phone).
 
 Oracle may take back a free computer that does almost nothing for seven days, and Project X at rest
 counts as almost nothing. Its rule names only accounts on the free plan. Many people upgrade to
@@ -78,6 +79,23 @@ You need Linux with systemd (Ubuntu 24.04 is a good choice), a normal user, and 
    ```
 
 4. If it says that Project X stops when you sign out, run the one `sudo` line that it prints.
+
+## Open it from your phone
+
+This is for a computer that `project-x-cloud.sh` set up. It uses [Tailscale](https://tailscale.com), a
+private network between your own devices. It is free for personal use, not for a business.
+
+1. Put the Tailscale app on your phone and sign in.
+2. On the cloud computer, run `sudo project-x-phone`. The first time it prints a link: open it, and sign
+   in to the same Tailscale account. If it asks to turn on HTTPS, say yes.
+3. It prints an address and a square code. Scan the code with the phone. It works once and only for a
+   short time. Do not share it. For another device, run the command again.
+4. In Tailscale's list of machines, open the menu of `project-x` and choose **Disable key expiry**.
+   Otherwise it drops off after 180 days.
+
+Only devices in your own Tailscale network can open it. The name `project-x` appears on a public list of
+certificates, but nobody can get in with the name. Never run `tailscale funnel` there: that puts a page
+on the open internet. The AI's user is not allowed to run it.
 
 ## Open it from your Mac
 

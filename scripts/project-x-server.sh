@@ -201,7 +201,7 @@ case "${1:-}" in
     systemctl --user stop "$UNIT" 2>/dev/null || true
     project_x serve --host "$HOST" --port "$PORT" --base-dir "$DATA" "$HOME"
     ;;
-  pair) project_x pair --base-dir "$DATA" ;;
+  pair) project_x pair --base-dir "$DATA" "${@:2}" ;;
   status)
     if check_private; then
       say "Project X runs, and only this computer can reach it (http://$HOST:$PORT)."

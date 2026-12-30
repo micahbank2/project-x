@@ -3,8 +3,9 @@
 #
 # Paste this whole file into the "cloud-init script" box while you create the computer. It runs once,
 # by itself, as the administrator. It makes a user "projectx" that has no admin rights, and sets up
-# Project X for that user with scripts/project-x-server.sh. It opens nothing to the internet and
-# holds no secret. See docs/project-x-server.md.
+# Project X for that user with scripts/project-x-server.sh. It also adds Tailscale, which stays off
+# until you sign in to it. It opens nothing to the internet and holds no secret. See
+# docs/project-x-server.md.
 #
 # To see how far it is: sudo tail -f /var/log/project-x-setup.log
 set -euo pipefail
@@ -68,4 +69,48 @@ as_user "cd project-x && git fetch -q --depth 1 origin '$REF' && git checkout -q
 as_user "cd project-x && ./scripts/project-x-server.sh"
 as_user "command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash"
 
-echo "SETUP DONE. Sign in as $WHO, then run: claude"
+# Tailscale is a private network between your own devices, so your phone can open Project X.
+command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
+
+# The administrator owns this command and Tailscale's settings. The AI runs as another user, so it
+# can neither change them nor put Project X on the open internet.
+cat >/usr/local/sbin/project-x-phone <<'PHONE'
+#!/bin/bash
+# Lets your own devices open Project X over Tailscale, and prints a one-time sign-in address.
+# Run it as the administrator: sudo project-x-phone
+set -euo pipefail
+[ "$(id -u)" = "0" ] || {
+  echo "Run it like this: sudo project-x-phone" >&2
+  exit 1
+}
+
+is_public() {
+  tailscale funnel status --json |
+    python3 -c 'import json, sys; sys.exit(not any((json.load(sys.stdin).get("AllowFunnel") or {}).values()))'
+}
+
+if ! tailscale status >/dev/null 2>&1; then
+  echo "Open the link below on your phone or computer, and sign in to Tailscale."
+  tailscale up --hostname=project-x --qr
+fi
+if is_public; then
+  tailscale funnel reset
+  echo "Funnel had put this computer on the open internet. It is off now."
+fi
+tailscale serve --bg 47830
+if is_public; then
+  tailscale serve reset
+  echo "Stopped: Project X would be on the open internet." >&2
+  exit 1
+fi
+echo
+echo "Open this once, on a phone or computer that is signed in to the same Tailscale account:"
+cd /
+sudo -iu projectx ./project-x/scripts/project-x-server.sh pair --tailscale
+PHONE
+chown root:root /usr/local/sbin/project-x-phone
+chmod 755 /usr/local/sbin/project-x-phone
+
+echo "SETUP DONE. Two steps are left, and each asks you to sign in once:"
+echo "  1. Claude:     sudo -iu $WHO claude"
+echo "  2. Your phone: sudo project-x-phone"
