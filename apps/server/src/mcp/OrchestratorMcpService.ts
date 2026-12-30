@@ -134,6 +134,7 @@ import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -164,6 +165,7 @@ import {
   threadNotFound,
   validateThreadWaitTimeoutMs,
 } from "./threadAccess.ts";
+import { pageCheckScript, pageCheckUrl } from "../scheduledTasks/pageCheck.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
@@ -353,6 +355,7 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
     // A fresh-session or new-thread task always queues; the stored mode returns with `continue`.
     sendMode: scheduledTaskEffectiveSendMode(task),
     schedule: task.schedule,
+    wakeOnPageChange: pageCheckUrl(task.gateScript),
     nextRunAt: task.nextRunAt,
     lastRunStatus:
       task.lastRunStatus === "succeeded" && (task.lastRunQueued || task.lastRunInProgress)
@@ -2818,6 +2821,28 @@ const make = Effect.gen(function* () {
     return task;
   });
 
+  const pageCheckGate = Effect.fn("OrchestratorMcpService.pageCheckGate")(function* (
+    url: string | null | undefined,
+    owner: string,
+    current?: string,
+  ) {
+    if (url === undefined) return {};
+    if (current !== undefined && pageCheckUrl(current) === undefined) {
+      return yield* failure(
+        "invalid_request",
+        "The user wrote their own check for this task. Ask them to change it in Settings, under Scheduled tasks.",
+      );
+    }
+    if (url === null) return { gateScript: null };
+    if (yield* HostProcess.isWindows) {
+      return yield* failure(
+        "invalid_request",
+        "wakeOnPageChange does not work on Windows. Leave it out, and look at the page in each run.",
+      );
+    }
+    return { gateScript: pageCheckScript(url, owner) };
+  });
+
   return OrchestratorMcpService.of({
     scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {
       const { parent, limits } = yield* loadCaller(scope, ["runs"]);
@@ -2867,6 +2892,7 @@ const make = Effect.gen(function* () {
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,
         ...(input.sendMode === undefined ? {} : { sendMode: input.sendMode }),
+        ...(yield* pageCheckGate(input.wakeOnPageChange, parent?.thread.id ?? projectId)),
         createdBy: "agent",
         creationSource: "mcp",
         ...(commandId === undefined ? {} : { commandId }),
@@ -2984,6 +3010,7 @@ const make = Effect.gen(function* () {
           workspaceStrategy,
           // Omitted keeps the stored mode, which may be one only Settings offers.
           ...(input.sendMode === undefined ? {} : { sendMode: input.sendMode }),
+          ...(yield* pageCheckGate(input.wakeOnPageChange, existing.id, existing.gateScript)),
           modelSelection: existing.modelSelection,
           runtimeMode: existing.runtimeMode,
           interactionMode: existing.interactionMode,

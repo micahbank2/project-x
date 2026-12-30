@@ -94,6 +94,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
 import { buildUnavailableProviderSnapshot } from "../provider/unavailableProviderSnapshot.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { pageCheckUrl } from "../scheduledTasks/pageCheck.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
@@ -4405,6 +4406,23 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       }),
     );
 
+    it.effect("leaves a check that the user wrote alone", () =>
+      Effect.gen(function* () {
+        const own = task({ gateScript: "test -f ready" });
+        const upserted = yield* Ref.make(0);
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(service([own], null, upserted)),
+        );
+        for (const wakeOnPageChange of ["https://example.com/", null]) {
+          const error = yield* mcp
+            .updateScheduledTask(supervisedClient, { scheduledTaskId: own.id, wakeOnPageChange })
+            .pipe(Effect.flip);
+          assert.equal(error.code, "invalid_request");
+        }
+        assert.equal(yield* Ref.get(upserted), 0);
+      }),
+    );
+
     it.effect(
       "refuses to replay a creation over a task whose thread now runs above the caller",
       () =>
@@ -4541,28 +4559,35 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       }),
     );
 
-    it.effect("titles a task from its prompt's first non-blank line", () =>
-      Effect.gen(function* () {
-        const inputs = yield* Ref.make<ReadonlyArray<ScheduledTaskUpsertInput>>([]);
-        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
-          Effect.provide(
-            service(
-              masterRepository,
-              yield* Ref.make<ReadonlyArray<ScheduledTask["workspaceStrategy"]>>([]),
-              inputs,
+    it.effect(
+      "titles a task from its prompt's first non-blank line, and checks the page it names",
+      () =>
+        Effect.gen(function* () {
+          const inputs = yield* Ref.make<ReadonlyArray<ScheduledTaskUpsertInput>>([]);
+          const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+            Effect.provide(
+              service(
+                masterRepository,
+                yield* Ref.make<ReadonlyArray<ScheduledTask["workspaceStrategy"]>>([]),
+                inputs,
+              ),
             ),
-          ),
-        );
-        yield* mcp.scheduleTask(client, {
-          projectId,
-          prompt: "  \n  Check the build every morning\nThen report",
-          schedule,
-        });
-        assert.deepEqual(
-          (yield* Ref.get(inputs)).map((input) => input.title),
-          ["Check the build every morning"],
-        );
-      }),
+          );
+          yield* mcp.scheduleTask(client, {
+            projectId,
+            prompt: "  \n  Check the build every morning\nThen report",
+            schedule,
+            wakeOnPageChange: "https://example.com/prices",
+          });
+          assert.deepEqual(
+            (yield* Ref.get(inputs)).map((input) => input.title),
+            ["Check the build every morning"],
+          );
+          assert.deepEqual(
+            (yield* Ref.get(inputs)).map((input) => pageCheckUrl(input.gateScript ?? undefined)),
+            ["https://example.com/prices"],
+          );
+        }),
     );
 
     it.effect("uses the environment's default model when the project inherits it", () =>

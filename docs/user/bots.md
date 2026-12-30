@@ -18,6 +18,15 @@ helper" or "Research assistant", and say in the instructions what the job covers
 - By asking: tell a bot or any chat to create a bot, such as "make me a release helper bot".
   The agent creates it with the same settings, and can also change bots when you ask.
 
+A ready-made bot asks two or three questions in your first chat and remembers the answers. After a
+job you liked, most of them offer to repeat it on a schedule, and set it up only when you say yes.
+
+A scheduled bot can watch one public page for free: Up.computer compares the words of the page
+before each run, and the agent starts only when they changed, when the page can't be read, or once a
+week to be sure. To start it, say "watch this page and tell me when it changes". To stop it, ask the
+bot, or clear the task's **Gate script** in **Settings → Scheduled tasks**. This does not work on
+Windows.
+
 ## One permanent chat
 
 Each bot has exactly one conversation. Click the bot's row under **Bots** to open it. The chat is
