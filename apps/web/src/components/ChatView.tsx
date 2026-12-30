@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { useQuietAddOns, withoutQuiet } from "../glasshouse/quietAddOns";
 import { WorkingLine } from "../glasshouse/Working";
 import {
   draftRuntimeModeLimitsInstance,
@@ -3236,11 +3237,12 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
-  const threadMcpStatus = serverProjection ? deriveThreadMcpStatus(serverProjection) : null;
-  const [mcpReconnectingThreadKey, setMcpReconnectingThreadKey] = useState<string | null>(null);
-  const [dismissedMcpNoticeKeys, setDismissedMcpNoticeKeys] = useState<ReadonlySet<string>>(
-    () => new Set(),
+  const [quietAddOns, setQuietAddOns] = useQuietAddOns();
+  const threadMcpStatus = withoutQuiet(
+    serverProjection ? deriveThreadMcpStatus(serverProjection) : null,
+    quietAddOns,
   );
+  const [mcpReconnectingThreadKey, setMcpReconnectingThreadKey] = useState<string | null>(null);
   const reconnectMcp = useStableCallback(async () => {
     if (!serverProjection) return;
     const threadKey = routeThreadKey;
@@ -3266,9 +3268,9 @@ export default function ChatView(props: ChatViewProps) {
       turnRunning: isWorking,
       reconnecting: mcpReconnectingThreadKey === routeThreadKey,
       onReconnect: () => void reconnectMcp(),
-      userNoticeDismissed: (key) => dismissedMcpNoticeKeys.has(key),
-      onDismissUserNotice: (key) =>
-        setDismissedMcpNoticeKeys((current) => new Set(current).add(key)),
+      userNoticeDismissed: () => false,
+      onDismissUserNotice: () =>
+        setQuietAddOns((quiet) => [...quiet, ...(threadMcpStatus?.failedUserServers ?? [])]),
     },
     gt,
   );
