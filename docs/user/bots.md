@@ -21,6 +21,10 @@ helper" or "Research assistant", and say in the instructions what the job covers
 A ready-made bot asks two or three questions in your first chat and remembers the answers. After a
 job you liked, most of them offer to repeat it on a schedule, and set it up only when you say yes.
 
+A ready-made bot set to **Supervised** looks things up, draws in its own temporary folder and shows you
+the result without asking. It still asks before it changes your project, runs other commands or uses
+a paid page reader.
+
 A scheduled bot can watch one public page for free: Up.computer compares the words of the page
 before each run, and the agent starts only when they changed, when the page can't be read, or once a
 week to be sure. To start it, say "watch this page and tell me when it changes". To stop it, ask the

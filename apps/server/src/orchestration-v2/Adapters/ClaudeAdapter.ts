@@ -6,6 +6,7 @@ import {
   toolOutputImages,
 } from "@t3tools/shared/toolOutput";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
+import { drawsInScratchpad, searchesDesigns, showsFolderHere } from "./botShows.ts";
 import { offerablePromptSuggestion } from "@t3tools/provider-core/server/promptSuggestion";
 import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
 import {
@@ -14897,7 +14898,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           if (
             readsWebWithoutAsking(context.input.threadId, context.input.runtimePolicy.runtimeMode)
               .length > 0 &&
-            readsPageWithAddOn(toolName, toolInput)
+            (readsPageWithAddOn(toolName, toolInput) ||
+              searchesDesigns(toolName, toolInput) ||
+              drawsInScratchpad(toolName, toolInput) ||
+              showsFolderHere(toolName, toolInput, {
+                project: context.input.runtimePolicy.cwd,
+                home: NodeOS.homedir(),
+              }))
           ) {
             return {
               behavior: "allow",
