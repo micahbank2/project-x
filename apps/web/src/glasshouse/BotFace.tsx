@@ -180,6 +180,33 @@ export function BotStarterPicker(props: {
   );
 }
 
+/** Offers a name that tells this bot apart from the others. */
+export function BotClearerName(props: {
+  readonly name: string;
+  readonly clearer: string | undefined;
+  readonly disabled: boolean;
+  readonly onRename: (name: string) => void;
+}) {
+  const { clearer } = props;
+  if (clearer === undefined) return null;
+  return (
+    <SettingsRow
+      title="A clearer name"
+      description={`"${props.name.trim()}" is easy to mix up with another bot.`}
+      control={
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={props.disabled}
+          onClick={() => props.onRename(clearer)}
+        >
+          {`Name it "${clearer}"`}
+        </Button>
+      }
+    />
+  );
+}
+
 /** Offers a saved bot the newer instructions, only while nobody changed the old ones. */
 export function BotUpdate(props: {
   readonly instructions: string;

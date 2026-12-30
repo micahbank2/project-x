@@ -20,11 +20,9 @@ describe("bot faces", () => {
 
   it("fills in a new bot, and keeps what a person typed", () => {
     const [first, second] = botStarters;
-    for (const field of ["name", "instructions"] as const) {
-      expect(startWith(field, first[field], second)).toBe(second[field]);
-      expect(startWith(field, " ", second)).toBe(second[field]);
-      expect(startWith(field, "My own words", second)).toBe("My own words");
-    }
+    expect(startWith(first.instructions, second)).toBe(second.instructions);
+    expect(startWith(" ", second)).toBe(second.instructions);
+    expect(startWith("My own words", second)).toBe("My own words");
   });
 
   it("asks before changes, until the person picks other permissions", () => {

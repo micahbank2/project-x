@@ -291,13 +291,9 @@ Write short, in plain words. Remember what they want to keep, and why. ${LEARN}`
 export const PLAIN_LOOK: BotAppearance = botStarters[8].look;
 
 /** Fills one field of a new bot. What a person typed there stays. */
-export const startWith = (
-  field: "name" | "instructions",
-  current: string,
-  next: BotStarter,
-): string =>
-  current.trim() === "" || botStarters.some((starter) => starter[field] === current)
-    ? next[field]
+export const startWith = (current: string, next: BotStarter): string =>
+  current.trim() === "" || botStarters.some((starter) => starter.instructions === current)
+    ? next.instructions
     : current;
 
 /** The permissions follow the pick, until the person chooses their own. */

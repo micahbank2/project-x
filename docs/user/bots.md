@@ -18,6 +18,10 @@ helper" or "Research assistant", and say in the instructions what the job covers
 - By asking: tell a bot or any chat to create a bot, such as "make me a release helper bot".
   The agent creates it with the same settings, and can also change bots when you ask.
 
+A ready-made bot is named after its job and its project, such as "Designer - Shop", with a number when
+that name is taken. The name follows the project until you type your own. When a bot is easy to mix up
+with another one, its settings page offers a clearer name.
+
 A ready-made bot asks two or three questions in your first chat and remembers the answers. After a
 job you liked, most of them offer to repeat it on a schedule, and set it up only when you say yes.
 

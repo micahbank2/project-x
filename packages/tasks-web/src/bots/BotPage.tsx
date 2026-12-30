@@ -93,11 +93,17 @@ import {
   botAppearanceCatalog,
 } from "../../../../apps/web/src/components/bot-character-configurable/ConfigurableBotCharacter.tsx";
 import {
+  BotClearerName,
   BotFace,
   BotFacePicker,
   BotStarterPicker,
   BotUpdate,
 } from "../../../../apps/web/src/glasshouse/BotFace.tsx";
+import {
+  botNameFor,
+  clearerName,
+  nameInProject,
+} from "../../../../apps/web/src/glasshouse/botNames.ts";
 import { botFaceOf } from "../../../../apps/web/src/glasshouse/botFaces.ts";
 import {
   botStarters,
@@ -236,15 +242,15 @@ function BotForm({
   );
   // A chat that becomes a bot has a purpose already, so it gets only the picture.
   const isNew = !bot && !threadId;
-  const [name, setName] = useState(
-    bot?.agent.name ?? source?.title ?? (isNew ? botStarters[0].name : gt`New bot`),
+  const [ownName, setName] = useState<string | null>(
+    bot?.agent.name ?? source?.title ?? (isNew ? null : gt`New bot`),
   );
   // A rename made elsewhere, such as in the chat or by an agent, shows here unless the field
   // holds typing not saved yet. Left stale, the next save of another field would undo it.
   const [savedName, setSavedName] = useState(bot?.agent.name);
   if (bot && bot.agent.name !== savedName) {
     setSavedName(bot.agent.name);
-    if (name === savedName) setName(bot.agent.name);
+    if (ownName === savedName) setName(bot.agent.name);
   }
   const [appearance, setAppearance] = useState<BotAppearance>(() =>
     bot ? (bot.appearance ?? defaultBotAppearance(id)) : isNew ? botStarters[0].look : PLAIN_LOOK,
@@ -273,6 +279,20 @@ function BotForm({
   const selectedProjectOption = selectedProject
     ? pickerProjectFor(projectOptions, selectedProject)
     : undefined;
+  const { bots } = useBots(environmentId);
+  const takenNames = bots.flatMap((other) => (other.agent.id === id ? [] : [other.agent.name]));
+  const projectNameOf = (project: (typeof projects)[number] | undefined) =>
+    project === undefined ||
+    snapshots.some(
+      (snapshot) =>
+        snapshot.isScratch && snapshot.memberProjects.some((member) => member.id === project.id),
+    )
+      ? null
+      : project.name;
+  const projectName = projectNameOf(selectedProject);
+  // A new bot's name follows its picks until the person types one.
+  const pickedJob = botStarters.find(({ look }) => look.face === appearance.face)?.name ?? "";
+  const name = ownName ?? botNameFor(pickedJob, projectName, takenNames);
   const [selectedOverride, setSelection] = useState<ModelSelection | undefined>(
     bot?.agent.config.modelSelection ??
       source?.modelSelection ??
@@ -551,6 +571,12 @@ function BotForm({
               />
             </div>
           </div>
+          <BotClearerName
+            name={name}
+            clearer={clearerName(name, projectName, takenNames)}
+            disabled={!editable}
+            onRename={setName}
+          />
           {isNew ? (
             <BotStarterPicker
               appearance={appearance}
@@ -558,8 +584,8 @@ function BotForm({
               onStart={(starter) => {
                 setRuntimeMode(permissionsWith(runtimeMode, appearance, starter));
                 setAppearance(starter.look);
-                setName(startWith("name", name, starter));
-                setInstructions(startWith("instructions", instructions, starter));
+                if (name.trim() === "") setName(null);
+                setInstructions(startWith(instructions, starter));
               }}
             />
           ) : (
@@ -698,7 +724,11 @@ function BotForm({
                 disabled={!editable || projects.length === 0}
                 onValueChange={(value) => {
                   const next = projectOptions.find((project) => project.id === value);
-                  if (next && next !== selectedProjectOption) setProjectId(next.id);
+                  if (!next || next === selectedProjectOption) return;
+                  setProjectId(next.id);
+                  if (ownName !== null) {
+                    setName(nameInProject(ownName, projectName, projectNameOf(next), takenNames));
+                  }
                 }}
               >
                 <SelectTrigger aria-label={gt`Project`} className="min-w-48">

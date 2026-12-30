@@ -1,6 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { drawsInScratchpad, searchesDesigns, showsFolderHere } from "./botShows.ts";
+import * as Effect from "effect/Effect";
+
+import {
+  copiesToScratchpad,
+  drawsInScratchpad,
+  searchesDesigns,
+  showsFolderHere,
+} from "./botShows.ts";
 
 const project = "/Users/me/.project-x/projects/calc";
 const scratch = "/private/tmp/claude-501/-Users-me-calc/41dce1bd/scratchpad/mock";
@@ -60,6 +67,30 @@ describe("what a bot may show without asking", () => {
     assert.isFalse(writes(`${scratch}/../../../../../../Users/me/.zshrc`));
     assert.isFalse(writes(`${scratch}/index.html`, "Bash"));
   });
+
+  it.effect("copies a project file to the scratch folder, and asks for any other copy", () =>
+    Effect.gen(function* () {
+      // `secret` is a link that leads out of the project.
+      const realPath = (path: string) =>
+        Effect.succeed(path === `${project}/secret` ? "/Users/me/.ssh/id" : path);
+      const copies = (command: string, more: Record<string, unknown> = {}) =>
+        copiesToScratchpad({ realPath }, "Bash", { command, ...more }, project);
+      assert.isTrue(yield* copies(`cp ${project}/calc.js ${scratch}/calc.js`));
+      assert.isTrue(yield* copies(`cp "${project}/my calc.js" "${scratch}/calc.js"`));
+      for (const command of [
+        `cp ${project}/secret ${scratch}/x`,
+        `cp /Users/me/.zshrc ${scratch}/x`,
+        `cp ${scratch}/calc.js ${project}/calc.js`,
+        `cp ${project}/calc.js ${scratch}/../../../../../../Users/me/x`,
+        `cp -R ${project}/src ${scratch}/src`,
+        `cp ${project}/calc.js ${scratch}/calc.js; ls`,
+      ]) {
+        assert.isFalse(yield* copies(command), command);
+      }
+      const copy = `cp ${project}/calc.js ${scratch}/calc.js`;
+      assert.isFalse(yield* copies(copy, { dangerouslyDisableSandbox: true }));
+    }),
+  );
 
   it("searches Mobbin, but asks before it saves, posts or spends credits", () => {
     const query = { platform: "ios", query: "calculator" };
