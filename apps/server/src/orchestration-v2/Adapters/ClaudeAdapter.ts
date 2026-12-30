@@ -3136,6 +3136,38 @@ export const readsWebWithoutAsking = (
     ? ["WebSearch", "WebFetch"]
     : [];
 
+const isWebAddress = (value: unknown): boolean =>
+  typeof value === "string" && /^https?:\/\/\S+$/iu.test(value);
+
+const hasOnly = (value: Record<string, unknown>, fields: ReadonlyArray<string>): boolean =>
+  Object.keys(value).every((field) => fields.includes(field));
+
+/**
+ * The context-mode add-on blocks WebFetch and names its own page reader. That reader has siblings
+ * that run commands or read files, so the name alone is not enough: the input may hold web
+ * addresses, or a search of the pages it read, and nothing else.
+ */
+export function readsPageWithAddOn(toolName: string, input: Record<string, unknown>): boolean {
+  const tool = /^mcp__(?:plugin_context-mode_)?context-mode__(ctx_\w+)$/u.exec(toolName)?.[1];
+  if (tool === "ctx_search") {
+    return hasOnly(input, ["queries", "query", "source", "limit", "contentType", "sort"]);
+  }
+  if (tool !== "ctx_fetch_and_index" && tool !== "ctx_index") return false;
+  if (!hasOnly(input, ["url", "requests", "source", "ttl", "force", "concurrency"])) return false;
+  if (input.requests === undefined) return isWebAddress(input.url);
+  return (
+    input.url === undefined &&
+    Array.isArray(input.requests) &&
+    input.requests.every(
+      (request: unknown) =>
+        typeof request === "object" &&
+        request !== null &&
+        hasOnly(request as Record<string, unknown>, ["url", "source"]) &&
+        isWebAddress((request as { readonly url?: unknown }).url),
+    )
+  );
+}
+
 export function claudeMcpQueryOverrides(input: {
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly readOnlySandbox: boolean;
@@ -14853,6 +14885,18 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 parentToolUseId: null,
               });
             }
+          }
+
+          if (
+            readsWebWithoutAsking(context.input.threadId, context.input.runtimePolicy.runtimeMode)
+              .length > 0 &&
+            readsPageWithAddOn(toolName, toolInput)
+          ) {
+            return {
+              behavior: "allow",
+              updatedInput: toolInput,
+              toolUseID: callbackOptions.toolUseID,
+            } satisfies PermissionResult;
           }
 
           if (toolName === "AskUserQuestion") {

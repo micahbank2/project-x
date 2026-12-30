@@ -741,6 +741,24 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.deepEqual(allowed("bot-chat:bot:1", "auto"), []);
   });
 
+  it("tells an add-on that reads web pages from its siblings that run commands or read files", () => {
+    const reads = (tool: string, input: Record<string, unknown>) =>
+      ClaudeAdapter.readsPageWithAddOn(`mcp__plugin_context-mode_context-mode__${tool}`, input);
+    const url = "https://tailscale.com/pricing";
+    assert.isTrue(reads("ctx_fetch_and_index", { url, source: "pricing" }));
+    assert.isTrue(reads("ctx_fetch_and_index", { requests: [{ url }], concurrency: 2 }));
+    assert.isTrue(reads("ctx_index", { url }));
+    assert.isTrue(reads("ctx_search", { queries: ["price"] }));
+    assert.isFalse(reads("ctx_execute", { language: "shell", code: `curl ${url}` }));
+    assert.isFalse(reads("ctx_batch_execute", { commands: [{ label: "x", command: "ls" }] }));
+    assert.isFalse(reads("ctx_index", { path: "/etc/passwd" }));
+    assert.isFalse(reads("ctx_index", { url, path: "/etc/passwd" }));
+    assert.isFalse(reads("ctx_fetch_and_index", { url: "file:///etc/passwd" }));
+    assert.isFalse(reads("ctx_fetch_and_index", { requests: [{ url }, { url: "file:///x" }] }));
+    assert.isFalse(reads("ctx_fetch_and_index", {}));
+    assert.isFalse(ClaudeAdapter.readsPageWithAddOn("mcp__other__ctx_fetch_and_index", { url }));
+  });
+
   it("pre-approves only read-only t3-code tools in a read-only sandbox and matches toolkit annotations", () => {
     const mcpSession = makeMcpSession(ThreadId.make("thread-claude-mcp-read-only"));
     const overrides = ClaudeAdapter.claudeMcpQueryOverrides({

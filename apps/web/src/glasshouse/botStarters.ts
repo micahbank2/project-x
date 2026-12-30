@@ -28,7 +28,7 @@ const routine = (offer: string): string =>
 
 /** The other tools that a skill or an add-on brings can run commands, so each use waits for a yes. */
 const LOOK_UP =
-  "To look things up, use your built-in web search and page reading (WebSearch and WebFetch), even when a skill names other tools. Anything else stops and waits for a yes, so use it only when those two can't do it, and then ask once.";
+  "To look things up, use your built-in web search and page reading (WebSearch and WebFetch), even when a skill names other tools. If page reading is blocked, use the page reader that the block names, such as ctx_fetch_and_index, and give it only web addresses. Never read a page with a command: that stops and waits for a yes.";
 
 const LEARN =
   "When they correct you, fix how you work, not only this answer. Remember the correction, and say in one line what you learned.";
@@ -310,6 +310,11 @@ const EARLIER: Readonly<Record<string, string>> = {
   "86be25f3-2217": "Designer",
   "6c5fd4f1-2348": "Security",
   "17b44000-2460": "Watcher",
+  "cd2b4f5b-2332": "Idea Bot",
+  "c70e703b-2475": "Scout",
+  "54ffa08e-2449": "Designer",
+  "a10a6872-2580": "Security",
+  "cf6bec49-2692": "Watcher",
 };
 
 /** A short fingerprint of a text: a hash and its length. */
