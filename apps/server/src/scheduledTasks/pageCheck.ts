@@ -7,11 +7,9 @@ const MARK = ": 'page-check' ";
 const PAGE_TEXT = String.raw`perl -0pe 's/<(script|style|noscript|svg)\b.*?<\/\1>|<!--.*?-->|<[^>]*>/ /gis; s/\s+/ /g'`;
 
 /**
- * A gate script that lets a run start only when the page's text changed. The caller gives an
- * address and never a command, because an agent that must ask before it runs one can call this.
- *
- * Doubt starts the run: the page can't be read, it has almost no text without a browser, or a week
- * passed. It stays on one line because Settings edits it in a one-line field.
+ * Takes an address and never a command: an agent that must ask before it runs one can call this.
+ * Doubt starts the run: no page after a few tries, almost no text, or a week without a run.
+ * It stays on one line because Settings edits it in a one-line field.
  */
 export const pageCheckScript = (url: string, owner: string): string =>
   [
@@ -19,7 +17,7 @@ export const pageCheckScript = (url: string, owner: string): string =>
     `k=$(printf %s ${quoted(url)} | cksum | tr ' ' -)`,
     `f="\${T3CODE_HOME:-$HOME/.upcomputer}/page-checks/${owner.replace(/[^\w-]/gu, "-")}.$k"`,
     `mkdir -p "\${f%/*}" || exit 0`,
-    `p=$(curl -fsSL --proto '=http,https' --max-time 40 --max-filesize 5000000 ${quoted(url)}) || exit 0`,
+    `p=$(curl -fsSL --proto '=http,https' --retry 2 --retry-delay 5 --retry-all-errors --retry-max-time 20 --max-time 20 --max-filesize 5000000 ${quoted(url)}) || exit 0`,
     `t=$(printf %s "$p" | ${PAGE_TEXT}) || exit 0`,
     `[ "\${#t}" -ge 200 ] || exit 0`,
     `s=$(printf %s "$t" | cksum)`,

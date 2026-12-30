@@ -13,7 +13,7 @@ import { Busy } from "./Busy";
 import { BigView } from "./SeeIt";
 
 /** What the worker is told when the app it built does not start. */
-export const fixStart = (said: string) =>
+const fixStart = (said: string) =>
   `The person pressed "Start the app" to see your work, and the app didn't start. The start happens in a fresh copy: Project X installs what the lock file names, copies the project's .env files, and runs the start script from package.json. It said:\n\n${said || "(nothing)"}\n\nFind out why, fix it in your copy so a fresh start works, try that yourself, and then set the task to To Verify.`;
 
 /** How long until the next look. Null where nothing changes by itself. */

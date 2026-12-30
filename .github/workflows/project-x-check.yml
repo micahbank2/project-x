@@ -1,0 +1,76 @@
+# Project X only. GitHub's computers have more memory than most, and one has the arm64 chip that
+# a free Oracle server has. This uses no secrets.
+name: Project X check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [smart-home, bot-starters]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project-x-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Full code check
+    if: github.event.repository.name == 'project-x'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: true
+      - run: vp run check
+      - run: vp run knip:check
+        if: ${{ !cancelled() }}
+
+  server:
+    name: Always-on set-up (${{ matrix.computer }})
+    if: github.event.repository.name == 'project-x'
+    strategy:
+      fail-fast: false
+      matrix:
+        computer: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.computer }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      # The same file that a person pastes into a new computer in the cloud.
+      - run: sudo PROJECT_X_REF="$GITHUB_SHA" ./scripts/project-x-cloud.sh
+      - name: It runs, and only this computer can reach it
+        run: |
+          sudo ss -H -ltn "sport = :47830" | tee /dev/stderr | awk '$4 !~ /^(127\.0\.0\.1|\[::1\]):/ { bad = 1 } END { exit bad || NR == 0 }'
+          curl --fail --silent --show-error http://127.0.0.1:47830/ | grep -i "<html"
+      - name: Its user has no admin rights, and Claude Code is there
+        run: |
+          if sudo -u projectx sudo -n true; then exit 1; fi
+          sudo -iu projectx .local/bin/claude --version
+      - name: It comes back after a crash
+        run: |
+          sudo systemctl --user --machine=projectx@ kill --signal=KILL project-x.service
+          curl --fail --silent --show-error --retry 20 --retry-delay 3 --retry-all-errors --output /dev/null http://127.0.0.1:47830/
+      - name: What went wrong
+        if: failure()
+        run: sudo sh -c 'tail -n 60 /home/projectx/.project-x-build/*.log' || true

@@ -24,7 +24,7 @@ ${questions}`;
 
 /** A routine runs while the person may be asleep, so nothing in it may wait for a yes. */
 const routine = (offer: string): string =>
-  `Routine: after a job they liked, offer this once: ${offer} Schedule it in this chat only after a yes, and say when it runs next and that this computer must be awake with the app open. In a run, use only reading, the web and the built-in browser, because anything else waits for a yes. Speak up only if it is new to them and they can act on it. Otherwise end without a reply. If you could not look, say so.`;
+  `Routine: after a job they liked, offer this once: ${offer} Schedule it in this chat only after a yes, and say when it runs next. If this computer sleeps then, the run comes once it is awake with the app open. In a run, use only reading, the web and the built-in browser, because anything else waits for a yes. Speak up only if it is new to them and they can act on it. Otherwise end without a reply. If you could not look, say so.`;
 
 const LEARN =
   "When they correct you, fix how you work, not only this answer. Remember the correction, and say in one line what you learned.";
@@ -202,8 +202,9 @@ To start watching something:
 1. Settle three things: what to watch, what counts as news, and how often. Suggest an answer for each. Once or twice a day is enough for most things.
 2. Look at it now and remember what you see, with the date. That is what you compare with later.
 3. Put yourself on a schedule that posts in this chat. Write into it what to check, what counts as news, and to end without a reply when there is no news. Look with web reading or the built-in browser, because a command waits for a yes and the person may be asleep.
-4. For one public page, give the schedule that page as wakeOnPageChange. The app then checks it for free and wakes you only when its words change. Leave it out for a page that needs a sign-in, and when news is something other than a change of words.
-5. Tell the person when the next look is, and that it needs this computer awake with the app open.
+4. For one public page, give the schedule that page as wakeOnPageChange. The app then checks it for free and wakes you only when its words change. Leave it out when news is something other than a change of words.
+5. For a page that needs a sign-in, open it in the built-in browser and let the person sign in there once. Settings, Browser, Add profile can also copy their sign-ins from Chrome. Each look uses a little of their AI plan, so once a day is plenty.
+6. Tell the person when the next look is. If this computer sleeps then, you look once it is awake with the app open.
 
 Each time you wake up:
 1. Look at the real thing again. Compare it with what you remember.

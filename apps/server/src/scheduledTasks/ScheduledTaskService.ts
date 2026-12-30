@@ -115,6 +115,9 @@ const isOrchestratorThreadMovedError = Schema.is(OrchestratorThreadMovedError);
 const LEGACY_PROMPT_TOO_LONG = "The filled-in prompt is too long.";
 const PROMPT_TOO_LONG = `This request made the prompt longer than ${PROVIDER_SEND_TURN_MAX_INPUT_CHARS} characters, so it didn't run. Use fewer or shorter placeholders in the prompt.`;
 const GATE_TIMEOUT = "60 seconds";
+
+/** UpComputer: a bot's own chat runs a missed time once when the computer is back. */
+const catchesUp = (task: ScheduledTask) => task.threadId?.startsWith("bot-chat:") === true;
 const WEBHOOK_DELIVERY_RETENTION = 50;
 const WEBHOOK_DEDUPE_DELIVERY_RETENTION = 20;
 const WEBHOOK_FILTERED_DELIVERY_RETENTION = 20;
@@ -2007,14 +2010,14 @@ export const layer = Layer.effect(
               const slot = isMissedFixedTimeRun(task.schedule, dueAt, now)
                 ? currentFixedTimeSlot(task.schedule, now)
                 : dueAt;
-              return slot === null
+              return slot === null && !catchesUp(task)
                 ? rescheduleMissedRun(
                     task,
                     now,
                     "missed",
                     "Missed a scheduled run because the server was not running at that time.",
                   )
-                : runTask(task, "scheduled", undefined, slot);
+                : runTask(task, "scheduled", undefined, slot ?? undefined);
             }).pipe(
               Effect.catch((cause) =>
                 Effect.logWarning("Scheduled task run failed", { taskId: task.id, cause }),

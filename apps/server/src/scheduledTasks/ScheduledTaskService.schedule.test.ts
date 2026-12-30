@@ -437,6 +437,70 @@ it.effect(
     }),
 );
 
+it.effect("a bot's own chat runs once for the times it missed", () =>
+  Effect.gen(function* () {
+    const at = (hour: number, minute = 0, day = 1) =>
+      DateTime.makeZonedUnsafe(
+        { year: 2026, month: 7, day, hour, minute, second: 0, millisecond: 0 },
+        { timeZone: DateTime.zoneMakeLocal(), adjustForTimeZone: true },
+      );
+    yield* TestClock.setTime(DateTime.toEpochMillis(at(8)));
+    const sent = yield* Ref.make(0);
+    const sql = yield* SqlClient.SqlClient;
+    const withServer = <A, E>(
+      effect: Effect.Effect<A, E, ScheduledTaskService.ScheduledTaskService>,
+    ) =>
+      effect.pipe(
+        Effect.provide(
+          Layer.fresh(
+            makeScheduledTaskServiceLayer({
+              sql,
+              decorateThreadManagement: (real) => ({
+                ...real,
+                sendToThread: () =>
+                  Ref.update(sent, (count) => count + 1).pipe(
+                    Effect.andThen(Effect.die("the count is enough")),
+                  ),
+              }),
+            }),
+          ),
+        ),
+      );
+
+    yield* withServer(
+      Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        yield* service.upsert(
+          yield* decodeUpsertInput({
+            title: "Morning look",
+            prompt: "Look at the page.",
+            enabled: true,
+            schedule: { type: "fixed_time", timeOfDay: "09:00" },
+            projectId: "project-bot",
+            workspaceStrategy: { type: "root" },
+            modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+            runtimeMode: "approval-required",
+            interactionMode: "default",
+          }),
+        );
+      }),
+    );
+    yield* sql`UPDATE scheduled_tasks SET thread_id = 'bot-chat:watcher'`;
+
+    // Asleep across three mornings, and back at noon.
+    yield* TestClock.setTime(DateTime.toEpochMillis(at(12, 0, 3)));
+    const [task] = yield* withServer(
+      Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        yield* TestClock.adjust("30 seconds");
+        return (yield* service.list()).tasks;
+      }),
+    );
+    expect(yield* Ref.get(sent)).toBe(1);
+    expect(task?.nextRunAt).toBe(DateTime.formatIso(DateTime.toUtc(at(9, 0, 4))));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
 it.effect("a fixed-time slot missed while the server was off shows on the task", () =>
   Effect.gen(function* () {
     const at = (hour: number, minute = 0, day = 1) =>

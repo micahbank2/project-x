@@ -27,6 +27,14 @@ week to be sure. To start it, say "watch this page and tell me when it changes".
 bot, or clear the task's **Gate script** in **Settings → Scheduled tasks**. This does not work on
 Windows.
 
+If the computer sleeps through a scheduled time, a bot runs once when it is awake again with the app
+open, however many times it missed. This is for a bot's own permanent chat. A chat you turned into a
+bot skips the missed time and tells you.
+
+For a page that needs a sign-in, sign in once in the [built-in browser](./browser.md), or
+[copy your sign-ins from Chrome](./browser-import.md). The free check can't see such a page, so each
+look uses the agent.
+
 ## One permanent chat
 
 Each bot has exactly one conversation. Click the bot's row under **Bots** to open it. The chat is

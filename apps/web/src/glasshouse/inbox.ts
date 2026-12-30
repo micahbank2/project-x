@@ -65,7 +65,7 @@ const HANDOVER = 60_000;
  * A job still marked as worked on after its worker was cut off, such as when the app closed.
  * Nothing starts it again by itself.
  */
-export function isAbandoned(
+function isAbandoned(
   task: Pick<TaskListItem, "status" | "latestRunStatus" | "updatedAt">,
   now: number,
 ): boolean {
@@ -107,7 +107,7 @@ export function jobsWaitingOn(task: TaskListItem, all: ReadonlyArray<TaskListIte
   ).length;
 }
 
-export function groupOf(
+function groupOf(
   decision: Pick<Decision, "kind" | "jobsWaiting"> & { readonly live: boolean },
 ): DecisionGroup {
   if (decision.kind === "check") return "check";
@@ -115,7 +115,7 @@ export function groupOf(
 }
 
 /** Whether something stands still until this is settled. A question left by an ended chat does not hold anything up. */
-export function isHoldingUp(decision: Decision): boolean {
+function isHoldingUp(decision: Decision): boolean {
   if (decision.source === "task") return decision.kind !== "check";
   if (decision.kind !== "question") return true;
   const run = decision.thread.latestRun?.status;
@@ -132,7 +132,7 @@ export function decisionGroup(decision: Decision): DecisionGroup {
 const GROUP_ORDER: Readonly<Record<DecisionGroup, number>> = { first: 0, check: 1, later: 2 };
 
 /** What holds up the most comes first, then what has waited longest. */
-export function compareDecisions(a: Decision, b: Decision): number {
+function compareDecisions(a: Decision, b: Decision): number {
   return (
     GROUP_ORDER[decisionGroup(a)] - GROUP_ORDER[decisionGroup(b)] ||
     b.jobsWaiting - a.jobsWaiting ||

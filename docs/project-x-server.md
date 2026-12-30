@@ -36,7 +36,29 @@ Swap is disk space that Linux uses as slow memory. The numbers below come from a
 The practice AI is a small stand-in. A real AI program needs more memory for each chat that works at the
 same time. That was not measured. With 4 GB, start with one or two chats at a time.
 
-## Set it up
+## The free one: Oracle Cloud
+
+Oracle gives away one computer that is big enough: 2 cores and 12 GB of memory (checked 2026-12-30).
+
+1. Make an account at <https://www.oracle.com/cloud/free/>. It asks for a card. Pick your home region
+   with care: the free computer can only be there, and you can't change it later.
+2. Choose **Create instance**. For the image pick **Ubuntu 24.04**. For the shape pick **Ampere**,
+   **VM.Standard.A1.Flex**, with 2 OCPUs and 12 GB.
+3. Save the private key that it offers. That is the only key to the computer.
+4. Under the advanced options, find **cloud-init script**, and paste all of
+   [`scripts/project-x-cloud.sh`](../scripts/project-x-cloud.sh).
+5. Choose **Create**. If it says **Out of capacity**, try again later.
+6. Wait about 15 minutes. Sign in as `projectx`, run `claude`, and sign in to Claude once.
+7. Go on with [Open it from your Mac](#open-it-from-your-mac). `YOU` is `projectx`.
+
+Oracle may take back a free computer that does almost nothing for seven days, and Project X at rest
+counts as almost nothing. Its rule names only accounts on the free plan. Many people upgrade to
+**Pay As You Go**, which charges nothing inside the free limits, but Oracle does not promise that this
+protects you. Set a budget alert of $1 first. Keep no only copy of anything there.
+
+The same file works on any new Ubuntu computer that takes a cloud-init script.
+
+## Set it up by hand
 
 You need Linux with systemd (Ubuntu 24.04 is a good choice), a normal user, and these programs:
 `git curl tar python3 build-essential`. The script says what is missing.
@@ -95,6 +117,8 @@ Do not use `up update` on it. That command brings the original app, not Project 
 - Tested: the whole script as a normal user, with the 4 GB and 8 GB limits above; that it refuses to run as
   the administrator or with too little memory; that the port cannot be reached at the computer's network
   address; pairing.
-- Not tested: a real rented computer, an arm64 chip, systemd itself (the test computer has none, so a
+- `.github/workflows/project-x-check.yml` runs the cloud file on a new x86_64 computer and a new arm64
+  computer at GitHub, after each push. Look there for the newest result.
+- Not tested by hand: a real rented computer, an arm64 chip, systemd itself (the test computer has none, so a
   stand-in started the same command, and `systemd-analyze` read the service file), the download from
   nodejs.org (blocked there, so the same Node came from npm), and the SSH step.
