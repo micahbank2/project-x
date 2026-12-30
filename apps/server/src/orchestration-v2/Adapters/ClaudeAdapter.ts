@@ -3143,11 +3143,18 @@ const hasOnly = (value: Record<string, unknown>, fields: ReadonlyArray<string>):
   Object.keys(value).every((field) => fields.includes(field));
 
 /**
- * The context-mode add-on blocks WebFetch and names its own page reader. That reader has siblings
- * that run commands or read files, so the name alone is not enough: the input may hold web
- * addresses, or a search of the pages it read, and nothing else.
+ * Two add-ons read the web in place of WebSearch and WebFetch: sharp-search, and context-mode,
+ * which blocks WebFetch and names its own reader. Context-mode's other tools run commands or read
+ * files, so the name alone is not enough: the input may hold a search or web addresses, and
+ * nothing else.
  */
 export function readsPageWithAddOn(toolName: string, input: Record<string, unknown>): boolean {
+  if (toolName === "mcp__sharp-search__search") {
+    return typeof input.query === "string" && hasOnly(input, ["query", "limit"]);
+  }
+  if (toolName === "mcp__sharp-search__fetch") {
+    return isWebAddress(input.url) && hasOnly(input, ["url", "offset"]);
+  }
   const tool = /^mcp__(?:plugin_context-mode_)?context-mode__(ctx_\w+)$/u.exec(toolName)?.[1];
   if (tool === "ctx_search") {
     return hasOnly(input, ["queries", "query", "source", "limit", "contentType", "sort"]);

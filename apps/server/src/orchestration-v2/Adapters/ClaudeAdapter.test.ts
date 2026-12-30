@@ -756,6 +756,13 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.isFalse(reads("ctx_fetch_and_index", { url: "file:///etc/passwd" }));
     assert.isFalse(reads("ctx_fetch_and_index", { requests: [{ url }, { url: "file:///x" }] }));
     assert.isFalse(reads("ctx_fetch_and_index", {}));
+    const sharp = (tool: string, input: Record<string, unknown>) =>
+      ClaudeAdapter.readsPageWithAddOn(`mcp__sharp-search__${tool}`, input);
+    assert.isTrue(sharp("fetch", { url }));
+    assert.isTrue(sharp("search", { query: "cheap servers", limit: 12 }));
+    assert.isFalse(sharp("fetch", { url: "file:///etc/passwd" }));
+    assert.isFalse(sharp("fetch", { url, save: "/tmp/page" }));
+    assert.isFalse(sharp("delete", { url }));
     assert.isFalse(ClaudeAdapter.readsPageWithAddOn("mcp__other__ctx_fetch_and_index", { url }));
   });
 
