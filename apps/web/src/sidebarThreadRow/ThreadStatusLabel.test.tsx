@@ -277,7 +277,7 @@ const ownText = (element: Element | null) =>
     .trim();
 
 describe("detailed rows", () => {
-  it("show the text label in place of upstream's status indicator, without an icon", async () => {
+  it("show Project X's status in place of upstream's status indicator, without an icon", async () => {
     await renderDetailed(DETAILED_THREADS());
     const rows = cardRows();
     expect(
@@ -286,7 +286,7 @@ describe("detailed rows", () => {
         return [label?.textContent ?? null, label?.className ?? null];
       }),
     ).toEqual([
-      ["Working", "shrink-0 whitespace-nowrap text-info-foreground"],
+      ["Working", "shrink-0 whitespace-nowrap inline-flex text-info-foreground"],
       ["Waiting", "shrink-0 whitespace-nowrap text-muted-foreground"],
       ["Pending Approval", "shrink-0 whitespace-nowrap text-warning-foreground"],
       ["Limited", "shrink-0 whitespace-nowrap text-warning-foreground"],
@@ -294,6 +294,13 @@ describe("detailed rows", () => {
     for (const row of rows) {
       expect(statusSlot(row)?.querySelector("svg")).toBeNull();
     }
+    // Only work moves, so a still row is one that waits or is done.
+    expect(rows.map((row) => row.querySelector("[data-sign='working']") !== null)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("stay upstream's with the upstream surface", async () => {

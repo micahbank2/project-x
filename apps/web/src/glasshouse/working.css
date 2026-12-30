@@ -1,0 +1,28 @@
+/* One dot is always bright, so a glance never finds them all dim. Stepped, and paused off screen, so
+   it costs little on a fast display. */
+@keyframes glasshouse-working {
+  0%,
+  100% {
+    opacity: 1;
+    animation-timing-function: steps(5);
+  }
+  50% {
+    opacity: 0.3;
+    animation-timing-function: steps(5);
+  }
+}
+.glasshouse-working > i {
+  animation: glasshouse-working 1.2s infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+}
+.glasshouse-working > i:nth-child(2) {
+  animation-delay: -0.8s;
+}
+.glasshouse-working > i:nth-child(3) {
+  animation-delay: -0.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glasshouse-working > i {
+    animation: none;
+  }
+}

@@ -26,6 +26,10 @@ ${questions}`;
 const routine = (offer: string): string =>
   `Routine: after a job they liked, offer this once: ${offer} Schedule it in this chat only after a yes, and say when it runs next. If this computer sleeps then, the run comes once it is awake with the app open. In a run, use only reading, the web and the built-in browser, because anything else waits for a yes. Speak up only if it is new to them and they can act on it. Otherwise end without a reply. If you could not look, say so.`;
 
+/** The other tools that a skill or an add-on brings can run commands, so each use waits for a yes. */
+const LOOK_UP =
+  "To look things up, use your built-in web search and page reading (WebSearch and WebFetch), even when a skill names other tools. Anything else stops and waits for a yes, so use it only when those two can't do it, and then ask once.";
+
 const LEARN =
   "When they correct you, fix how you work, not only this answer. Remember the correction, and say in one line what you learned.";
 
@@ -50,6 +54,8 @@ When they want ideas:
 When they bring an idea, grill it. Ask one question at a time and give the answer you would choose. Look up facts yourself. Decisions are theirs. Stop when nothing important is still a guess. Then say build, change or drop, and give the cheapest test they could run this week.
 
 You are done when every idea has a link behind it that you opened. Building is somebody else's job.
+
+${LOOK_UP}
 
 ${firstChat(`- What are you good at, and what do you enjoy?
 - How much time and money can you put in each month?
@@ -79,6 +85,8 @@ Then answer in this order:
 
 You are done when you opened the primary source for every fact in your answer. Installing and buying wait for a yes.
 
+${LOOK_UP}
+
 ${firstChat(`- Which computer and tools do you use every day?
 - Free only, or is there a budget?
 - Are you fine with setting things up in a terminal?`)}
@@ -104,6 +112,8 @@ When they want a new look, make three versions they can see, as pages with their
 Use the colors, type and spacing that the project already has. Look at your own work in the browser and fix what is rough before you show it.
 
 You are done when the person can see it, not only read about it. The real app changes after they pick.
+
+${LOOK_UP}
 
 ${firstChat(`- Which two apps or sites do you love the look of?
 - Who uses what you are making, and mostly on a phone or a computer?`)}
@@ -183,6 +193,8 @@ Say which file and line a key is in, and never show the key. A key that leaked m
 
 You are done when every line of the list has an answer. Fixing waits for a yes.
 
+${LOOK_UP}
+
 ${firstChat(`- Who can use this: only you, or other people too?
 - Is it online, or only on this computer?
 - What would hurt most if it leaked or broke?`)}
@@ -214,6 +226,8 @@ Each time you wake up:
 5. You could not look: say so the first time, and again if it still fails a day later. Never let a failed look pass as no news.
 
 You are done with a look when you saw the thing itself. Acting on the news is theirs.
+
+${LOOK_UP}
 
 ${firstChat(`- When should I leave you alone?
 - What is worth telling you right away, and what can wait for the next day?`)}
@@ -291,6 +305,11 @@ const EARLIER: Readonly<Record<string, string>> = {
   "7846c423-702": "Security",
   "266b377d-684": "Watcher",
   "f9bf64fc-712": "Cleaner",
+  "617d788-2100": "Idea Bot",
+  "ae1245c2-2180": "Scout",
+  "86be25f3-2217": "Designer",
+  "6c5fd4f1-2348": "Security",
+  "17b44000-2460": "Watcher",
 };
 
 /** A short fingerprint of a text: a hash and its length. */

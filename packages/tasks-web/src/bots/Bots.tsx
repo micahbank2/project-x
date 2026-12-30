@@ -80,6 +80,7 @@ import {
   sidebarListRowExtraActionClassName,
   sidebarListRowTitleClassName,
 } from "../../../../apps/web/src/sidebarThreadRow/sidebarListRow.tsx";
+import { BotSign } from "../../../../apps/web/src/glasshouse/Working.tsx";
 import { cn } from "../../../../apps/web/src/lib/utils.ts";
 import { toastManager } from "../../../../apps/web/src/components/ui/toast.tsx";
 import { errorToastDescription } from "../../../../apps/web/src/components/errors/ErrorDetails.tsx";
@@ -609,6 +610,7 @@ export function BotRow({
                     </button>
                   }
                 >
+                  <BotSign state={status.state} />
                   <TaskThreadRunCounts
                     environmentId={environmentId}
                     threadId={bot.threadId}

@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { WorkingLine } from "../glasshouse/Working";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -4592,6 +4593,12 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    <WorkingLine
+                      working={isWorking}
+                      waitsForYou={pendingApprovals.length + pendingUserInputs.length > 0}
+                      since={activeWorkStartedAt}
+                      environmentId={environmentId}
+                    />
                     <div className="relative">
                       <ComposerSurface.Shell
                         contextRow={showComposerContextStrip}

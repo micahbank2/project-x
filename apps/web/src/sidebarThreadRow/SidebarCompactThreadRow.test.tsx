@@ -290,11 +290,16 @@ describe("SidebarCompactThreadRow", () => {
       rowProps({ thread: thread("working", { runtime: { status: "running" } }) }),
       rowProps({ thread: thread("open"), isActive: true }),
     ]);
-    const titles = compactRows().map((row) => row.querySelector("span[aria-hidden]")!.className);
+    const titles = compactRows().map(
+      (row) => row.querySelector("span[aria-hidden]:not([data-sign])")!.className,
+    );
     expect(titles[1]).toBe(titles[0]);
     expect(titles[2]).toBe(titles[0]);
     expect(titles[0]).toContain("text-sidebar-muted-foreground");
     expect(titles[0]).not.toContain("font-medium");
+    expect(
+      compactRows().map((row) => row.querySelector<HTMLElement>("[data-sign]")?.dataset.sign),
+    ).toEqual([undefined, "unread", "working", undefined]);
     // Only the open thread is brighter.
     expect(titles[3]).not.toBe(titles[0]);
     expect(titles[3]).not.toContain("text-sidebar-muted-foreground");

@@ -2,6 +2,7 @@ import { msg, useMessages } from "gt-react";
 
 import { type ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { resolveSidebarV2TopStatus, type ThreadTopStatusKind } from "./topStatus";
+import { StillDot, WorkingDots } from "../glasshouse/Working";
 import { cn } from "../lib/utils";
 
 /** Upstream's status kinds that have a text label. Woke has none: it stays hidden. */
@@ -36,6 +37,13 @@ export const THREAD_STATUS_LABELS: {
   waiting: { label: msg("Waiting"), className: "text-muted-foreground" },
 };
 
+const statusSign = (kind: ThreadStatusLabelEntry["kind"]) =>
+  kind === "working" || kind === "preparing" ? (
+    <WorkingDots />
+  ) : kind === "done" ? (
+    <StillDot sign="unread" />
+  ) : null;
+
 /** A draft's label: as quiet as Waiting. */
 export const DRAFT_STATUS_LABEL: ThreadStatusLabelEntry = {
   kind: "draft",
@@ -59,22 +67,23 @@ export function resolveThreadStatusLabel(input: {
 }
 
 /**
- * A thread's status as coloured text, as V1 showed it: no icon, no dot and no
- * animation, so it costs nothing under the sidebar's backdrop blur. It takes
- * the font size of where it sits. Used by the compact rows and, under the
+ * A thread's status. Project X shows work as pulsing dots and an unread result as a blue dot,
+ * and every other status as coloured text, as V1 did. It takes the font size of where it sits. Used by the compact rows and, under the
  * UpComputer surface, by upstream's detailed rows.
  */
 export function ThreadStatusLabel(props: { readonly status: ThreadStatusLabelEntry | null }) {
   const m = useMessages();
   if (props.status === null) return null;
+  const sign = statusSign(props.status.kind);
   return (
     <span
       role="status"
       data-testid="sidebar-row-status"
       data-status={props.status.kind}
-      className={cn("shrink-0 whitespace-nowrap", props.status.className)}
+      className={cn("shrink-0 whitespace-nowrap", sign && "inline-flex", props.status.className)}
     >
-      {m(props.status.label)}
+      {sign}
+      {sign ? <span className="sr-only">{m(props.status.label)}</span> : m(props.status.label)}
     </span>
   );
 }
