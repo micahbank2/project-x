@@ -2,7 +2,7 @@
 import type { BotAppearance } from "@t3tools/tasks-contracts/v1";
 import { type CanvasMaterial, type MaterialImage, mountAvatar } from "open-bot-avatar/dom";
 import { fluffy } from "open-bot-avatar/materials/fluffy";
-import { type ReactNode, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import {
   botStatusDetail,
@@ -11,11 +11,14 @@ import {
   useStateChanged,
 } from "../components/bot-character-configurable/BotStatusProps";
 import type { BotCharacterState } from "../components/bot-character-configurable/catalog";
-import { ConfigurableBotCharacter } from "../components/bot-character-configurable/ConfigurableBotCharacter";
 import { SettingsRow } from "../components/settings/settingsLayout";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { cn } from "../lib/utils";
 import { type BotFaceLook, botFaceOf, botFaces } from "./botFaces";
+import { type BotStarter, botStarters } from "./botStarters";
+
+const CHOICE =
+  "border border-transparent outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 const MAX_DRAWN = 100;
 const drawn = new Map<string, MaterialImage>();
@@ -90,7 +93,7 @@ export function BotFace(props: {
   );
 }
 
-/** The faces a bot can have. The first choice goes back to the built-in shapes. */
+/** The faces a saved bot can have. A new face changes nothing else about the bot. */
 export function BotFacePicker(props: {
   readonly appearance: BotAppearance;
   readonly disabled: boolean;
@@ -98,41 +101,75 @@ export function BotFacePicker(props: {
 }) {
   const { appearance, disabled } = props;
   const picked = botFaceOf(appearance);
-  const choice = (name: string, face: BotFaceLook | undefined, drawing: ReactNode) => (
-    <Tooltip key={name}>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            aria-label={name}
-            aria-pressed={picked === face}
-            disabled={disabled}
-            onClick={() =>
-              props.onAppearanceChange({ ...appearance, face: face?.definition.id ?? null })
-            }
-            className={cn(
-              "flex size-12 items-center justify-center rounded-md border border-transparent outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
-              picked === face && "border-border bg-accent",
-            )}
-          />
-        }
-      >
-        {drawing}
-      </TooltipTrigger>
-      <TooltipPopup side="top">{name}</TooltipPopup>
-    </Tooltip>
-  );
   return (
     <SettingsRow title="Face">
       <div role="group" aria-label="Face" className="flex flex-wrap gap-1 pt-2 pb-2">
-        {choice(
-          "Built-in shape",
-          undefined,
-          <ConfigurableBotCharacter appearance={appearance} state="idle" size={32} decorative />,
-        )}
-        {botFaces.map((face) =>
-          choice(face.name, face, <BotFace face={face} state="idle" size={36} />),
-        )}
+        {botFaces.map((face) => (
+          <Tooltip key={face.definition.id}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={face.name}
+                  aria-pressed={picked === face}
+                  disabled={disabled}
+                  onClick={() =>
+                    props.onAppearanceChange({ ...appearance, face: face.definition.id })
+                  }
+                  className={cn(
+                    "flex size-12 items-center justify-center rounded-md",
+                    CHOICE,
+                    picked === face && "border-border bg-accent",
+                  )}
+                />
+              }
+            >
+              <BotFace face={face} state="idle" size={36} />
+            </TooltipTrigger>
+            <TooltipPopup side="top">{face.name}</TooltipPopup>
+          </Tooltip>
+        ))}
+      </div>
+    </SettingsRow>
+  );
+}
+
+/** What a new bot starts as: a face, a name and instructions in one press. */
+export function BotStarterPicker(props: {
+  readonly appearance: BotAppearance;
+  readonly disabled: boolean;
+  readonly onStart: (starter: BotStarter) => void;
+}) {
+  return (
+    <SettingsRow
+      title="Start with"
+      description="Fills in the name and the instructions. You can change both."
+    >
+      <div role="group" aria-label="Start with" className="grid gap-2 pt-3 pb-2 sm:grid-cols-2">
+        {botStarters.map((starter) => {
+          const face = botFaceOf(starter.look);
+          const picked = props.appearance.face === starter.look.face;
+          return (
+            <button
+              key={starter.name}
+              type="button"
+              aria-pressed={picked}
+              disabled={props.disabled}
+              onClick={() => props.onStart(starter)}
+              className={cn(
+                "flex items-center gap-3 rounded-lg p-2.5 text-start",
+                CHOICE,
+                picked ? "border-foreground/40 bg-accent" : "border-border",
+              )}
+            >
+              {face ? <BotFace face={face} state="idle" size={36} /> : null}
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{starter.name}</span>
+                <span className="block text-xs text-muted-foreground">{starter.summary}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </SettingsRow>
   );

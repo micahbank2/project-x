@@ -2,6 +2,7 @@ import { defaultBotAppearance, TaskAgentId } from "@t3tools/tasks-contracts/v1";
 import { validateAvatar } from "open-bot-avatar";
 import { describe, expect, it } from "vite-plus/test";
 
+import { botStarters, startWith } from "./botStarters";
 import { botFaceOf, botFaces, FRIDAY_LOOK, hasDefaultLook, WORKER_LOOKS } from "./botFaces";
 
 describe("bot faces", () => {
@@ -9,11 +10,21 @@ describe("bot faces", () => {
     for (const { definition } of botFaces) expect(validateAvatar(definition).ok).toBe(true);
     // A drawing is kept by its color.
     expect(new Set(botFaces.map(({ color }) => color)).size).toBe(botFaces.length);
-    for (const look of [FRIDAY_LOOK, ...Object.values(WORKER_LOOKS)])
+    const starterLooks = botStarters.map(({ look }) => look);
+    for (const look of [FRIDAY_LOOK, ...Object.values(WORKER_LOOKS), ...starterLooks])
       expect(botFaceOf(look)).toBeDefined();
     const older = defaultBotAppearance("bot:older");
     for (const look of [null, undefined, older, { ...older, face: "from-a-newer-app" }])
       expect(botFaceOf(look)).toBeUndefined();
+  });
+
+  it("fills in a new bot, and keeps what a person typed", () => {
+    const [first, second] = botStarters;
+    for (const field of ["name", "instructions"] as const) {
+      expect(startWith(field, first[field], second)).toBe(second[field]);
+      expect(startWith(field, " ", second)).toBe(second[field]);
+      expect(startWith(field, "My own words", second)).toBe("My own words");
+    }
   });
 
   it("takes a look for the default only when nobody chose one", () => {

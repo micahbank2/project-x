@@ -114,7 +114,7 @@ A dry run against older versions, up to 4 weeks back, clashed in the files marke
 | `scripts/build-desktop-artifact.ts`, `scripts/lib/brand-assets.ts`, `scripts/apply-web-brand-assets.ts` | Its own icons, licence file and credit.                                          |
 | `scripts/lib/branding-exceptions.ts`                                                                    | Allows the credit by name.                                                       |
 | `packages/tasks-contracts/src/v1/bots.ts`, `packages/tasks-server/src/bots/BotService.ts`               | Save the name of a bot's fluffy face (`face`).                                   |
-| `packages/tasks-web/src/bots/botData.tsx`, `packages/tasks-web/src/bots/BotPage.tsx`                    | Draw that face, and let a person pick one.                                       |
+| `packages/tasks-web/src/bots/botData.tsx`, `packages/tasks-web/src/bots/BotPage.tsx`                    | Draw that face. A new bot starts as one from `botStarters.ts`.                   |
 | `apps/web/package.json`, `pnpm-lock.yaml`                                                               | Add `open-bot-avatar`, which draws the faces.                                    |
 | `README.md`                                                                                             | Says at the top that this copy is unofficial.                                    |
 | Nine test files next to these                                                                           | Follow the changes above.                                                        |

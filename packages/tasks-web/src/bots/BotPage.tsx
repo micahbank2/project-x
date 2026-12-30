@@ -92,8 +92,17 @@ import {
   ConfigurableBotCharacter,
   botAppearanceCatalog,
 } from "../../../../apps/web/src/components/bot-character-configurable/ConfigurableBotCharacter.tsx";
-import { BotFace, BotFacePicker } from "../../../../apps/web/src/glasshouse/BotFace.tsx";
+import {
+  BotFace,
+  BotFacePicker,
+  BotStarterPicker,
+} from "../../../../apps/web/src/glasshouse/BotFace.tsx";
 import { botFaceOf } from "../../../../apps/web/src/glasshouse/botFaces.ts";
+import {
+  botStarters,
+  BUILT_IN_LOOKS,
+  startWith,
+} from "../../../../apps/web/src/glasshouse/botStarters.ts";
 import { useExperimentalFeatureRpcPermission } from "../../../../apps/web/src/extensionApi.ts";
 import { formatRelativeTimeLabel } from "../../../../apps/web/src/timestampFormat.ts";
 import { ensureLocalApi } from "../../../../apps/web/src/localApi.ts";
@@ -222,7 +231,11 @@ function BotForm({
   const [id] = useState(
     () => bot?.agent.id ?? TaskAgentId.make(threadId ? `bot:${threadId}` : `bot:${randomUUID()}`),
   );
-  const [name, setName] = useState(bot?.agent.name ?? source?.title ?? gt`New bot`);
+  // A chat that becomes a bot has a purpose already, so it gets only the picture.
+  const isNew = !bot && !threadId;
+  const [name, setName] = useState(
+    bot?.agent.name ?? source?.title ?? (isNew ? botStarters[0].name : gt`New bot`),
+  );
   // A rename made elsewhere, such as in the chat or by an agent, shows here unless the field
   // holds typing not saved yet. Left stale, the next save of another field would undo it.
   const [savedName, setSavedName] = useState(bot?.agent.name);
@@ -230,11 +243,12 @@ function BotForm({
     setSavedName(bot.agent.name);
     if (name === savedName) setName(bot.agent.name);
   }
-  const [appearance, setAppearance] = useState<BotAppearance>(
-    () => bot?.appearance ?? defaultBotAppearance(id),
+  const [appearance, setAppearance] = useState<BotAppearance>(() =>
+    bot ? (bot.appearance ?? defaultBotAppearance(id)) : botStarters[0].look,
   );
   const [instructions, setInstructions] = useState(
-    bot?.agent.config.instructions ?? DEFAULT_BOT_INSTRUCTIONS,
+    bot?.agent.config.instructions ??
+      (isNew ? botStarters[0].instructions : DEFAULT_BOT_INSTRUCTIONS),
   );
   const initialProject = bot?.projectId ?? source?.projectId ?? projectOptions[0]?.id ?? null;
   const [projectId, setProjectId] = useState<ProjectId | null>(initialProject);
@@ -498,24 +512,26 @@ function BotForm({
         ) : null}
         <SettingsSection title={gt`Appearance`}>
           <div className="relative flex flex-col items-center gap-2 px-3 pt-6 pb-4 sm:px-4">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost-muted"
-                    className="absolute top-3 right-3"
-                    aria-label={gt`Randomize appearance`}
-                    disabled={!editable}
-                    onClick={() => setAppearance({ ...randomBotAppearance(), face: null })}
-                  >
-                    <DicesIcon />
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">{gt`Randomize appearance`}</TooltipPopup>
-            </Tooltip>
+            {BUILT_IN_LOOKS ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost-muted"
+                      className="absolute top-3 right-3"
+                      aria-label={gt`Randomize appearance`}
+                      disabled={!editable}
+                      onClick={() => setAppearance({ ...randomBotAppearance(), face: null })}
+                    >
+                      <DicesIcon />
+                    </Button>
+                  }
+                />
+                <TooltipPopup side="top">{gt`Randomize appearance`}</TooltipPopup>
+              </Tooltip>
+            ) : null}
             <CharacterPreview appearance={appearance} state={status.state} />
             <div className="w-full max-w-sm text-lg font-semibold [&_input]:text-center">
               <Input
@@ -530,12 +546,24 @@ function BotForm({
               />
             </div>
           </div>
-          <BotFacePicker
-            appearance={appearance}
-            disabled={!editable}
-            onAppearanceChange={setAppearance}
-          />
-          {botFaceOf(appearance) ? null : (
+          {isNew ? (
+            <BotStarterPicker
+              appearance={appearance}
+              disabled={!editable}
+              onStart={(starter) => {
+                setAppearance(starter.look);
+                setName(startWith("name", name, starter));
+                setInstructions(startWith("instructions", instructions, starter));
+              }}
+            />
+          ) : (
+            <BotFacePicker
+              appearance={appearance}
+              disabled={!editable}
+              onAppearanceChange={setAppearance}
+            />
+          )}
+          {!BUILT_IN_LOOKS || botFaceOf(appearance) ? null : (
             <AppearancePicker
               appearance={appearance}
               disabled={!editable}
